@@ -14,7 +14,12 @@ import AddressAutocomplete from "./AddressAutocomplete"
 import ListingMedia from "./ListingMedia"
 import { geocodePublicAddress, type GeocodedPoint } from "./lib/geoapify"
 import { distanceMiles, type MapPlace } from "./lib/mapPlaces"
-import { formatMinyanSchedule, type MinyanSchedule } from "./MinyanSchedule"
+import {
+  formatMinyanSchedule,
+  getMinyanScheduleParts,
+  type MinyanSchedule,
+} from "./MinyanSchedule"
+import { SAMPLE_SCHEDULE_NOTE } from "./sampleMinyanSchedules"
 import type { LocatedPlace } from "./DirectoryMapCanvas"
 import "./maps.css"
 const MapCanvas = lazy(() => import("./DirectoryMapCanvas"))
@@ -26,6 +31,40 @@ function ShulScheduleDisclosure({ children }: { children: ReactNode }) {
       {children}
     </details>
   )
+}
+
+const localClock = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  weekday: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+})
+const week = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+
+function runsOnDay(schedule: MinyanSchedule, day: number) {
+  if (schedule.scheduleType === "weekly") {
+    return Boolean(schedule.daysOfWeek?.includes(day))
+  }
+  if (schedule.scheduleType === "shabbos") {
+    return schedule.shabbosPeriod === "Friday evening" ? day === 5 : day === 6
+  }
+  return false
+}
+
+function fixedMinutes(schedule: MinyanSchedule | null) {
+  if (
+    schedule?.timeType !== "fixed" ||
+    !/^([01]\d|2[0-3]):[0-5]\d$/.test(schedule.startTime)
+  ) {
+    return Infinity
+  }
+  const [hour, minute] = schedule.startTime.split(":").map(Number)
+  return hour * 60 + minute
+}
+
+function isSampleSchedule(schedule: MinyanSchedule | null) {
+  return Boolean(schedule?.notes?.includes("Sample schedule"))
 }
 
 export default function DirectoryExplorer({
@@ -56,6 +95,7 @@ export default function DirectoryExplorer({
   const [area, setArea] = useState("")
   const [origin, setOrigin] = useState<[number, number] | null>(initialOrigin)
   const [radius, setRadius] = useState(initialOrigin ? "50" : "all")
+  const [now, setNow] = useState(() => new Date())
   const [dateFilter, setDateFilter] = useState("today")
   const [timeFilter, setTimeFilter] = useState("any")
   const [selected, setSelected] = useState("")
@@ -70,6 +110,7 @@ export default function DirectoryExplorer({
   const searchInputRef = useRef<HTMLInputElement>(null)
   const resultsHeadingRef = useRef<HTMLHeadingElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<HTMLDivElement>(null)
   const revealSelectedListing = useRef(false)
   const mounted = useRef(true)
   useEffect(() => {
@@ -113,6 +154,19 @@ export default function DirectoryExplorer({
       active = false
     }
   }, [signature, retry])
+  useEffect(() => {
+    if (!findMode) return
+    const timer = window.setInterval(() => setNow(new Date()), 30_000)
+    return () => window.clearInterval(timer)
+  }, [findMode])
+
+  const clockParts = localClock.formatToParts(now)
+  const today = week.indexOf(
+    clockParts.find((part) => part.type === "weekday")?.value ?? "",
+  )
+  const localMinutes =
+    Number(clockParts.find((part) => part.type === "hour")?.value) * 60 +
+    Number(clockParts.find((part) => part.type === "minute")?.value)
   const matchesSchedule = (schedule: MinyanSchedule) => {
     if (
       prayer &&
@@ -124,27 +178,13 @@ export default function DirectoryExplorer({
     )
       return false
     if (findMode && dateFilter !== "any") {
-      const weekday = new Intl.DateTimeFormat("en-US", {
-        timeZone: "America/New_York",
-        weekday: "short",
-      }).format(new Date())
-      const day =
-        (["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(weekday) +
-          (dateFilter === "tomorrow" ? 1 : 0)) %
-        7
+      const day = (today + (dateFilter === "tomorrow" ? 1 : 0)) % 7
       if (
-        schedule.scheduleType === "weekly" &&
-        !schedule.daysOfWeek?.includes(day)
-      )
+        (schedule.scheduleType === "weekly" || schedule.scheduleType === "shabbos") &&
+        !runsOnDay(schedule, day)
+      ) {
         return false
-      if (
-        schedule.scheduleType === "shabbos" &&
-        !(
-          (day === 5 && schedule.shabbosPeriod === "Friday evening") ||
-          (day === 6 && schedule.shabbosPeriod !== "Friday evening")
-        )
-      )
-        return false
+      }
     }
     if (findMode && timeFilter !== "any") {
       if (
@@ -207,10 +247,45 @@ export default function DirectoryExplorer({
       origin,
       radius,
       dateFilter,
+      today,
       timeFilter,
       findMode,
     ],
   )
+  const serviceResults = findMode
+    ? filtered
+        .flatMap((place) => {
+          const schedules = place.schedules.filter(matchesSchedule)
+          return (schedules.length ? schedules : [null]).map((schedule) => {
+            const minutes = fixedMinutes(schedule)
+            const isUpcomingMinyan = Boolean(
+              dateFilter === "today" && schedule?.prayerType &&
+              schedule.prayerType !== "Other" && !isSampleSchedule(schedule) &&
+              runsOnDay(schedule, today) && Number.isFinite(minutes) && minutes >= localMinutes,
+            )
+            return {
+              place,
+              schedule,
+              key: `${place.id}:${schedule?.id ?? "no-schedule"}`,
+              minutes,
+              isUpcomingMinyan,
+            }
+          })
+        })
+        .sort((a, b) => a.minutes === b.minutes
+          ? Number(!a.schedule) - Number(!b.schedule)
+          : a.minutes - b.minutes,
+        )
+    : []
+  const scheduledCount = serviceResults.filter(({ schedule }) => schedule).length
+  const sampleCount = serviceResults.filter(({ schedule }) => isSampleSchedule(schedule)).length
+  const allTimesAreSamples = sampleCount > 0 && sampleCount === scheduledCount
+  const nextMinyan = serviceResults.find(({ isUpcomingMinyan }) => isUpcomingMinyan)
+  const serviceNoun = prayer === "Daf Yomi"
+    ? (scheduledCount === 1 ? "session" : "sessions")
+    : ["Shacharis", "Mincha", "Maariv"].includes(prayer)
+      ? (scheduledCount === 1 ? "minyan" : "minyanim")
+      : (scheduledCount === 1 ? "service" : "services")
   const located: LocatedPlace[] = filtered
     .filter((place) => place.point)
     .map((place) => ({
@@ -355,12 +430,12 @@ export default function DirectoryExplorer({
   )
   const useLocationButton = (
     <button
-      className={`button ${shulsMode ? "button--ghost directory-use-location" : "button--secondary"}`}
+      className={`button ${shulsMode || findMode ? "button--ghost directory-use-location" : "button--secondary"}`}
       type="button"
       onClick={locate}
       disabled={locating}
     >
-      {shulsMode && (
+      {(shulsMode || findMode) && (
         <svg
           width="19"
           height="19"
@@ -377,13 +452,50 @@ export default function DirectoryExplorer({
       )}
       {locating
         ? "Finding location…"
-        : shulsMode ? "Use My Location" : "Use my location"}
+        : shulsMode ? "Use My Location"
+          : findMode ? "Use location" : "Use my location"}
     </button>
   )
-  const locationControls = (
+  const distanceFilter = (
+    <label className="directory-filter">
+      Distance
+      <select
+        aria-label="Distance"
+        value={radius}
+        onChange={(event) => {
+          setRadius(event.target.value)
+          setNotice(
+            event.target.value !== "all" && !origin
+              ? "Choose an address suggestion or use your location to filter by distance."
+              : "",
+          )
+        }}
+      >
+        <option value="all">All distances</option>
+        {[2, 5, 10, 25, 50, 100].map((miles) => (
+          <option key={miles} value={miles}>
+            {findMode ? `${miles} miles` : `Within ${miles} miles`}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+  const listingSearch = (
+    <label className="directory-text-search">
+      {findMode ? "Search shuls" : "Filter listings"}
+      <input
+        type="search"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder="Name, town, or ZIP"
+      />
+    </label>
+  )
+  const addressSearch = (
     <>
       <AddressAutocomplete
         label="Search near an address"
+        placeholder={findMode ? "Street address" : undefined}
         required={false}
         value={area}
         onChange={(value) => {
@@ -400,63 +512,58 @@ export default function DirectoryExplorer({
       {(findMode || shulsMode) && (
         <button
           className="button directory-find-address"
+          type="button"
           onClick={findAddress}
           disabled={locating}
         >
           {shulsMode ? "Search address" : "Find nearby"}
         </button>
       )}
+    </>
+  )
+  const locationControls = (
+    <>
+      {findMode ? (
+        <div className="directory-find-search-fields">
+          {listingSearch}
+          {addressSearch}
+        </div>
+      ) : addressSearch}
       {findMode && prayerControls}
-      {findMode && (
-        <label className="directory-filter">
-          Date
-          <select
-            value={dateFilter}
-            onChange={(event) => setDateFilter(event.target.value)}
-          >
-            <option value="today">Today</option>
-            <option value="tomorrow">Tomorrow</option>
-            <option value="any">Any day</option>
-          </select>
-        </label>
+      {findMode ? (
+        <div className="directory-find-filters">
+          <label className="directory-filter">
+            Date
+            <select
+              value={dateFilter}
+              onChange={(event) => setDateFilter(event.target.value)}
+            >
+              <option value="today">Today</option>
+              <option value="tomorrow">Tomorrow</option>
+              <option value="any">Any day</option>
+            </select>
+          </label>
+          <label className="directory-filter">
+            Time
+            <select
+              value={timeFilter}
+              onChange={(event) => setTimeFilter(event.target.value)}
+            >
+              <option value="any">Any time</option>
+              <option value="morning">Morning</option>
+              <option value="afternoon">Afternoon</option>
+              <option value="evening">Evening</option>
+            </select>
+          </label>
+          {distanceFilter}
+          {useLocationButton}
+        </div>
+      ) : (
+        <>
+          {!shulsMode && useLocationButton}
+          {distanceFilter}
+        </>
       )}
-      {findMode && (
-        <label className="directory-filter">
-          Time
-          <select
-            value={timeFilter}
-            onChange={(event) => setTimeFilter(event.target.value)}
-          >
-            <option value="any">Any time</option>
-            <option value="morning">Morning</option>
-            <option value="afternoon">Afternoon</option>
-            <option value="evening">Evening</option>
-          </select>
-        </label>
-      )}
-      {!shulsMode && useLocationButton}
-      <label className="directory-filter">
-        Distance
-        <select
-          aria-label="Distance"
-          value={radius}
-          onChange={(event) => {
-            setRadius(event.target.value)
-            setNotice(
-              event.target.value !== "all" && !origin
-                ? "Choose an address suggestion or use your location to filter by distance."
-                : "",
-            )
-          }}
-        >
-          <option value="all">All distances</option>
-          {[2, 5, 10, 25, 50, 100].map((miles) => (
-            <option key={miles} value={miles}>
-              Within {miles} miles
-            </option>
-          ))}
-        </select>
-      </label>
     </>
   )
   const ScheduleContent = shulsMode ? ShulScheduleDisclosure : Fragment
@@ -567,15 +674,7 @@ export default function DirectoryExplorer({
       )}
       {!compact && !shulsMode && (
         <div className="directory-explorer__search">
-          <label className="directory-text-search">
-            Filter listings
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Name, town, or ZIP"
-            />
-          </label>
+          {!findMode && listingSearch}
           {locationControls}
           {(query || area || origin) && (
             <button
@@ -589,28 +688,32 @@ export default function DirectoryExplorer({
       )}
       {!compact && !shulsMode && townFilters}
       {!shulsMode && notice && <p role="status">{notice}</p>}
-      {findMode && (
-        <p className="directory-map-note directory-filter-note">
-          Holiday and seasonal schedules may vary; confirm dates with the shul.
-          Time filters show fixed times only.
-        </p>
-      )}
       <div
-        className="directory-explorer__summary"
+        className={`directory-explorer__summary${findMode ? " directory-service-summary" : ""}`}
         aria-live={shulsMode ? undefined : "polite"}
       >
         <div>
           {shulsMode && (
             <h2 ref={resultsHeadingRef} tabIndex={-1}>Directory Results</h2>
           )}
-          <span aria-live={shulsMode ? "polite" : undefined}>
-            {filtered.length} {filtered.length === 1 ? "location" : "locations"} ·{" "}
-            {located.length} on map{loading ? " · Locating addresses…" : ""}
-          </span>
+          {findMode ? (
+            <>
+              <strong>{[scheduledCount, prayer, serviceNoun].filter((part) => part !== "").join(" ")}</strong>
+              {sampleCount > 0 && (
+                <span>{allTimesAreSamples ? SAMPLE_SCHEDULE_NOTE : "Includes sample times · confirm with shul"}</span>
+              )}
+            </>
+          ) : (
+            <span aria-live={shulsMode ? "polite" : undefined}>
+              {filtered.length} {filtered.length === 1 ? "location" : "locations"} ·{" "}
+              {located.length} on map{loading ? " · Locating addresses…" : ""}
+            </span>
+          )}
         </div>
         <button
           onClick={() => {
             if (shulsMode) setView("map")
+            if (findMode) mapRef.current?.scrollIntoView({ block: "nearest" })
             setReset((value) => value + 1)
           }}
         >
@@ -648,7 +751,7 @@ export default function DirectoryExplorer({
         </p>
       )}
       <div className="directory-explorer__layout">
-        <div className="directory-explorer__map">
+        <div ref={mapRef} className="directory-explorer__map">
           <Suspense fallback={<p role="status">Loading map…</p>}>
             <MapCanvas
               places={located}
@@ -708,13 +811,17 @@ export default function DirectoryExplorer({
         <div
           ref={listRef}
           className="directory-explorer__list"
-          aria-label="Map results"
+          aria-label={findMode ? "Service results" : "Map results"}
         >
           {filtered.length === 0 && (
             <div className="directory-map-empty">
-              <h3>{shulsMode ? "No matching shuls" : "No matching locations"}</h3>
+              <h3>
+                {findMode ? "No matching services" : shulsMode ? "No matching shuls" : "No matching locations"}
+              </h3>
               <p>
-                {prayer
+                {findMode
+                  ? "Try a different day, time, prayer, or distance."
+                  : prayer
                   ? "No schedules match these filters. Try Any day, another time, or All shuls."
                   : shulsMode
                     ? "Try another name, town, or ZIP code, or clear your search."
@@ -722,28 +829,77 @@ export default function DirectoryExplorer({
               </p>
             </div>
           )}
-          {filtered.map((place) => (
+          {findMode && serviceResults.map((result) => {
+            const { place, schedule, key, minutes, isUpcomingMinyan } = result
+            const service = schedule ? getMinyanScheduleParts(schedule) : null
+            const isNext = nextMinyan === result
+            const isSoon = !isNext && isUpcomingMinyan && minutes - localMinutes <= 30
+            const [timeValue, meridiem] = Number.isFinite(minutes)
+              ? (service?.time ?? "").split(" ")
+              : [service?.time ?? "Confirm with shul"]
+
+            return (
+              <article
+                key={key}
+                data-place-id={place.id}
+                className={`directory-service-card${selected === place.id ? " is-selected" : ""}${isNext ? " is-next" : ""}`}
+              >
+                <div className="directory-service-card__time">
+                  <span>{meridiem ? "Local time" : "Service time"}</span>
+                  <strong className={meridiem ? "is-fixed" : undefined}>
+                    {timeValue}{meridiem && <> <span>{meridiem}</span></>}
+                  </strong>
+                </div>
+                <div className="directory-service-card__body">
+                  <button
+                    className="directory-place-title"
+                    aria-pressed={selected === place.id}
+                    onClick={() => setSelected(place.id)}
+                  >
+                    {place.name}
+                  </button>
+                  <p>{place.address}</p>
+                  {service && (
+                    <div className="directory-service-card__service">
+                      <strong>{service.prayer}</strong>
+                      {service.recurrence && <span>{service.recurrence}</span>}
+                      {isNext && <span className="directory-service-card__status">Next minyan</span>}
+                      {isSoon && <span className="directory-service-card__status is-soon">Starting soon</span>}
+                      {!allTimesAreSamples && isSampleSchedule(schedule) && (
+                        <span className="directory-service-card__sample">Sample time</span>
+                      )}
+                    </div>
+                  )}
+                  <div className="directory-service-card__actions">
+                    {place.distance !== null && (
+                      <span className="directory-service-card__distance">
+                        {place.distance.toFixed(1)} mi away
+                      </span>
+                    )}
+                    <button type="button" className="directory-service-card__directions" onClick={() => directions(place)}>
+                      Directions
+                    </button>
+                    <ListingEditActions id={place.listingId} type={place.kind} compact />
+                    <button
+                      type="button"
+                      className="directory-service-card__details"
+                      aria-label={`View shul: ${place.name}`}
+                      onClick={() => onOpen(place)}
+                    >
+                      View Shul <span aria-hidden="true">→</span>
+                    </button>
+                  </div>
+                </div>
+              </article>
+            )
+          })}
+          {!findMode && filtered.map((place) => (
             <article
               key={place.id}
               data-place-id={place.id}
-              className={`${selected === place.id ? "is-selected " : ""}${
-                findMode ? "directory-place--find" : ""
-              }`}
+              className={selected === place.id ? "is-selected" : undefined}
             >
-              {findMode && (
-                <div className="directory-place__schedule">
-                  <span>Schedule</span>
-                  <strong>
-                    {place.schedules
-                      .filter(matchesSchedule)
-                      .slice(0, 1)
-                      .map((schedule) => formatMinyanSchedule(schedule))[0] ||
-                      "Confirm with shul"}
-                  </strong>
-                </div>
-              )}
-              {!findMode &&
-                !compact &&
+              {!compact &&
                 (place.kind === "Shul" ||
                   place.coverPhotoPath ||
                   place.photoUrl) && (
@@ -828,13 +984,12 @@ export default function DirectoryExplorer({
                       schedule.notes?.includes("Sample schedule"),
                     ) && (
                       <span className="sample-schedule-badge">
-                        Sample schedule — confirm with shul
+                        {SAMPLE_SCHEDULE_NOTE}
                       </span>
                     )}
                     <ul>
                       {place.schedules
                         .filter(matchesSchedule)
-                        .slice(findMode ? 1 : 0)
                         .map((schedule) => (
                           <li key={schedule.id}>
                             {formatMinyanSchedule(schedule)}
@@ -843,8 +998,7 @@ export default function DirectoryExplorer({
                     </ul>
                   </ScheduleContent>
                 ) : (
-                  place.kind === "Shul" &&
-                  !findMode && (
+                  place.kind === "Shul" && (
                     <small>Contact the shul to confirm service times.</small>
                   )
                 )}
@@ -855,7 +1009,11 @@ export default function DirectoryExplorer({
                     compact
                   />
                   {!compact && (
-                    <button onClick={() => onOpen(place)}>View details</button>
+                    <button
+                      onClick={() => onOpen(place)}
+                    >
+                      View details
+                    </button>
                   )}
                   <button onClick={() => directions(place)}>Directions</button>
                 </div>
@@ -864,6 +1022,12 @@ export default function DirectoryExplorer({
           ))}
         </div>
       </div>
+      {findMode && (
+        <p className="directory-map-note directory-filter-note">
+          Holiday and seasonal schedules may vary; confirm dates with the shul.
+          Time filters show fixed times only.
+        </p>
+      )}
       {places.some((place) => !place.coordinates) && (
         <p className="directory-map-note">
           Address-based pins are approximate; confirm the entrance before

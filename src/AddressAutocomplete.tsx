@@ -17,8 +17,9 @@ export type AddressSuggestion = {
 
 const apiKey = import.meta.env.VITE_GEOAPIFY_API_KEY
 
-export default function AddressAutocomplete({ value, onChange, onSelect, label = "Street Address", required = true }: {
+export default function AddressAutocomplete({ value, onChange, onSelect, label = "Street Address", placeholder = "Start typing a street address", required = true }: {
   label?: string
+  placeholder?: string
   required?: boolean
   value: string
   onChange: (value: string) => void
@@ -70,7 +71,7 @@ export default function AddressAutocomplete({ value, onChange, onSelect, label =
     <input id={id} role="combobox" aria-autocomplete="list" aria-expanded={focused && suggestions.length > 0}
       aria-controls={`${id}-results`} aria-activedescendant={active >= 0 ? `${id}-${active}` : undefined}
       aria-describedby={`${id}-hint`} autoComplete="off" required={required} value={value}
-      placeholder="Start typing a street address" onChange={event => { selected.current = ''; onChange(event.target.value) }}
+      placeholder={placeholder} onChange={event => { selected.current = ''; onChange(event.target.value) }}
       onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); setActive(-1) }}
       onKeyDown={event => {
         if (event.key === 'Escape') { setFocused(false); setActive(-1) }

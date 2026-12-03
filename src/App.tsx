@@ -1372,8 +1372,8 @@ function FindPage({
       <div className="container">
         <p className="eyebrow">PRAYER DISCOVERY</p>
         <h1>Find a Minyan</h1>
-        <p>
-          Explore shuls and published prayer schedules. Confirm service times
+        <p className="find-map-page__intro">
+          Find shuls and prayer times in the Catskills. Confirm service times
           with the shul before visiting.
         </p>
         <DirectoryExplorer

@@ -95,7 +95,7 @@ export function formatMinyanTime(value: string): string {
   }`
 }
 
-export function formatMinyanSchedule(schedule: MinyanSchedule): string {
+export function getMinyanScheduleParts(schedule: MinyanSchedule) {
   const prayer =
     schedule.prayerType === "Other"
       ? schedule.customPrayerName || "Other service"
@@ -119,6 +119,11 @@ export function formatMinyanSchedule(schedule: MinyanSchedule): string {
       : schedule.startTime
         ? formatMinyanTime(schedule.startTime)
         : "Time not entered"
+  return { prayer, recurrence, time }
+}
+
+export function formatMinyanSchedule(schedule: MinyanSchedule): string {
+  const { prayer, recurrence, time } = getMinyanScheduleParts(schedule)
   return [prayer, recurrence, time].filter(Boolean).join(" · ")
 }
 
