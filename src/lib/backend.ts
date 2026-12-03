@@ -88,3 +88,23 @@ export async function updateProfile(user: User): Promise<User> {
   if (error) throw new Error(backendError(error))
   return { ...user, name, phone: user.phone.trim() }
 }
+
+export type AdminSaveOptions = {
+  internalNote?: string
+  publicFeedback?: string
+}
+
+export async function adminSaveRemoteListing(
+  item: Listing,
+  options: AdminSaveOptions = {},
+): Promise<Listing> {
+  return rpc<Listing>("admin_save_listing", {
+    p_payload: item,
+    p_listing_id: item.versionId ? item.id : null,
+    p_expected_version: item.versionId || null,
+    p_expected_updated_at: item.versionId ? item.updatedAt : null,
+    p_publish: item.status !== "Draft",
+    p_internal_note: options.internalNote || "",
+    p_public_feedback: options.publicFeedback || "",
+  })
+}

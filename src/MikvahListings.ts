@@ -52,6 +52,8 @@ const createMikvahListing = ({
     motzeiHours: "",
     additionalInfo:
       "Hours, appointment requirements, and seasonal availability were not provided by the public directory source. Please contact the Mikvah directly before visiting.",
+    sourceKey: "mikvah.org",
+    externalId: `catskills-mikvah-${id}`,
     sourceLabel: "Mikvah.org public directory",
     sourceUrl,
   },
@@ -147,3 +149,7 @@ export const catskillsMikvahListings: Listing[] = [
       "https://mikvah.org/mikvaos/225/ny/woodridge/mikvah-of-woodridge",
   }),
 ]
+
+export const mikvahTowns = [
+  "Monticello", "Fallsburg", "Woodbourne", "Liberty", "Swan Lake", "Loch Sheldrake", "Woodridge",
+].filter(town => catskillsMikvahListings.some(listing => listing.city === town))

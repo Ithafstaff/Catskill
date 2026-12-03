@@ -1,3 +1,6 @@
+import ListingEditActions from "./AdminEditing"
+import { useSiteContent } from "./SiteContent"
+import type { AdminSaveOptions } from "./lib/backend"
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import MinyanScheduleEditor, {
   createMinyanSchedule,
@@ -21,11 +24,12 @@ import CoverPhotoUpload from "./CoverPhotoUpload"
 import useCoverPhoto from "./useCoverPhoto"
 import DirectoryExplorer from "./DirectoryExplorer"
 import { listingPlaces } from "./lib/mapPlaces"
+import { mikvahTowns } from "./MikvahListings"
 import AddressAutocomplete from "./AddressAutocomplete"
 import { parseCoordinates } from "./lib/coordinates"
 const LocationMap = lazy(() => import("./LocationMap"))
 
-export type CommunityPage = "reset-password" | "login" | "signup" | "forgot" | "verify" | "onboarding" | "dashboard" | "account" | "add-listing" | "mikvah-form" | "shul-form" | "manage-shul" | "confirmation" | "admin" | "admin-review" | "mikvah-home" | "mikvah-directory" | "mikvah-detail"
+export type CommunityPage = "reset-password" | "login" | "signup" | "forgot" | "verify" | "onboarding" | "dashboard" | "account" | "add-listing" | "mikvah-form" | "shul-form" | "manage-shul" | "confirmation" | "admin" | "admin-content" | "admin-review" | "mikvah-home" | "mikvah-directory" | "mikvah-detail"
 
 export type User = {
   id: string
@@ -55,7 +59,7 @@ export type Listing = {
   visibility?: "unpublished" | "published" | "archived"
   publishedVersion?: Listing | null
   id: string
-  ownerId: string
+  ownerId: string | null
   ownerName: string
   type: "Mikvah" | "Shul"
   name: string
@@ -114,6 +118,9 @@ export const Icon = ({ name, size = 18 }: IconProps) => {
       <>
         <path d="M5 12h14M14 7l5 5-5 5" />
       </>
+    ),
+    phone: (
+      <path d="M7 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-3l-5-2-2 2a14 14 0 0 1-7-7l2-2-2-5Z" />
     ),
     check: <path d="m5 12 4 4L19 6" />,
     building: (
@@ -256,7 +263,9 @@ export const FormField = ({
       aria-invalid={Boolean(error)}
     />
     {error ? (
-      <small className="field-error" role="alert">{error}</small>
+      <small className="field-error" role="alert">
+        {error}
+      </small>
     ) : (
       hint && <small>{hint}</small>
     )}
@@ -284,7 +293,10 @@ export const PasswordField = ({
 }) => (
   <div className="form-field password-field">
     <span>
-      <label htmlFor={id}>{label}<b aria-hidden="true"> *</b></label>
+      <label htmlFor={id}>
+        {label}
+        <b aria-hidden="true"> *</b>
+      </label>
     </span>
     <div className="password-field__control">
       <input
@@ -458,11 +470,22 @@ export function LoginPage({
     try {
       const signedIn = await signIn(email.trim(), password)
       onLogin(signedIn)
-      navigate(signedIn.role === "admin" ? "admin" : intent === "mikvah" ? "mikvah-form" : intent === "shul" ? "shul-form" : "dashboard")
+      navigate(
+        signedIn.role === "admin"
+          ? "admin"
+          : intent === "mikvah"
+            ? "mikvah-form"
+            : intent === "shul"
+              ? "shul-form"
+              : "dashboard",
+      )
     } catch (error) {
-      if ((error as { code?: string })?.code === "email_not_confirmed") setUnconfirmedEmail(email.trim())
+      if ((error as { code?: string })?.code === "email_not_confirmed")
+        setUnconfirmedEmail(email.trim())
       setError(backendError(error))
-    } finally { setLoading(false) }
+    } finally {
+      setLoading(false)
+    }
   }
   return (
     <AuthShell tone={intent === "mikvah" ? "mikvah" : "default"}>
@@ -577,13 +600,21 @@ export function SignupPage({
     setLoading(true)
     try {
       const { error } = await supabase.auth.signUp({
-        email: data.email.trim(), password: data.password,
-        options: { data: { name: data.name.trim(), phone: data.phone.trim() }, emailRedirectTo: confirmationRedirect(window.location.origin, intent) },
+        email: data.email.trim(),
+        password: data.password,
+        options: {
+          data: { name: data.name.trim(), phone: data.phone.trim() },
+          emailRedirectTo: confirmationRedirect(window.location.origin, intent),
+        },
       })
       if (error) throw error
       onVerificationEmail(data.email.trim())
       navigate("verify", intent)
-    } catch (error) { setError(backendError(error)) } finally { setLoading(false) }
+    } catch (error) {
+      setError(backendError(error))
+    } finally {
+      setLoading(false)
+    }
   }
   return (
     <AuthShell
@@ -680,7 +711,11 @@ export function SignupPage({
           </button>
           .
         </Checkbox>
-        <CommunityButton type="submit" disabled={loading} className="button--full">
+        <CommunityButton
+          type="submit"
+          disabled={loading}
+          className="button--full"
+        >
           {loading ? "Creating account…" : "Create Account"}
         </CommunityButton>
         <p className="auth-switch">
@@ -1053,7 +1088,11 @@ export function DashboardPage({
         title="My Dashboard"
         description="Manage your Mikvah and Shul listings and help keep community information accurate."
       />
-      {error && <p className="form-alert" role="alert">{error}</p>}
+      {error && (
+        <p className="form-alert" role="alert">
+          {error}
+        </p>
+      )}
       <div className="dashboard-actions">
         <CommunityButton onClick={() => navigate("mikvah-form")}>
           <Icon name="plus" /> Add Mikvah
@@ -1111,8 +1150,13 @@ export function DashboardPage({
                     <strong>{item.name || `Untitled ${item.type}`}</strong>
                   )}
                   <small>ID {item.id.slice(-6)}</small>
-                  {item.reviewNotes && <small>Reviewer feedback: {item.reviewNotes}</small>}
-                  {item.visibility === "published" && item.status !== "Published" && <small>Your approved version remains public.</small>}
+                  {item.reviewNotes && (
+                    <small>Reviewer feedback: {item.reviewNotes}</small>
+                  )}
+                  {item.visibility === "published" &&
+                    item.status !== "Published" && (
+                      <small>Your approved version remains public.</small>
+                    )}
                 </span>
                 <span>{item.type}</span>
                 <span>
@@ -1123,7 +1167,10 @@ export function DashboardPage({
                 <span>{displayDate(item.updatedAt)}</span>
                 <span className="row-actions">
                   <button
-                    disabled={item.status === "Pending Review" || item.status === "Archived"}
+                    disabled={
+                      item.status === "Pending Review" ||
+                      item.status === "Archived"
+                    }
                     onClick={() =>
                       item.type === "Mikvah"
                         ? navigate("mikvah-form", item.id)
@@ -1137,9 +1184,21 @@ export function DashboardPage({
                       className="danger-link"
                       disabled={deleting}
                       onClick={async () => {
-                        if (!window.confirm("Delete this draft? This cannot be undone.")) return
-                        setDeleting(true); setError("")
-                        try { await onDelete(item.id) } catch (error) { setError(backendError(error)) } finally { setDeleting(false) }
+                        if (
+                          !window.confirm(
+                            "Delete this draft? This cannot be undone.",
+                          )
+                        )
+                          return
+                        setDeleting(true)
+                        setError("")
+                        try {
+                          await onDelete(item.id)
+                        } catch (error) {
+                          setError(backendError(error))
+                        } finally {
+                          setDeleting(false)
+                        }
                       }}
                     >
                       Delete
@@ -1196,7 +1255,9 @@ export function PortalLayout({
   children,
   navigate,
   active,
+  adminMode = false,
 }: {
+  adminMode?: boolean
   children: React.ReactNode
   navigate: Navigate
   active: string
@@ -1205,18 +1266,20 @@ export function PortalLayout({
     <main className="portal-page">
       <div className="portal-shell">
         <aside className="portal-sidebar">
-          <p>CONTRIBUTOR PORTAL</p>
+          <p>{adminMode ? "ADMIN WORKSPACE" : "CONTRIBUTOR PORTAL"}</p>
           <button
             className={active === "dashboard" ? "is-active" : ""}
-            onClick={() => navigate("dashboard")}
+            onClick={() => navigate(adminMode ? "admin" : "dashboard")}
           >
-            <Icon name="building" /> My Dashboard
+            <Icon name="building" />{" "}
+            {adminMode ? "Admin Workspace" : "My Dashboard"}
           </button>
           <button
             className={active === "listings" ? "is-active" : ""}
-            onClick={() => navigate("dashboard")}
+            onClick={() => navigate(adminMode ? "admin" : "dashboard")}
           >
-            <Icon name="map" /> My Listings
+            <Icon name="map" />{" "}
+            {adminMode ? "Directory listings" : "My Listings"}
           </button>
           <button
             className={active === "account" ? "is-active" : ""}
@@ -1251,7 +1314,11 @@ export function AccountPage({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   return (
-    <PortalLayout navigate={navigate} active="account">
+    <PortalLayout
+      navigate={navigate}
+      active="account"
+      adminMode={user.role === "admin"}
+    >
       <PageHeading
         eyebrow="PROFILE & SECURITY"
         title="Account Settings"
@@ -1266,7 +1333,9 @@ export function AccountPage({
             value={draft.name}
             onChange={(name) => setDraft({ ...draft, name })}
           />
-          <p><strong>Verified email:</strong> {user.email}</p>
+          <p>
+            <strong>Verified email:</strong> {user.email}
+          </p>
           <FormField
             label="Phone Number"
             value={draft.phone}
@@ -1282,9 +1351,17 @@ export function AccountPage({
           <CommunityButton
             disabled={busy}
             onClick={async () => {
-              setBusy(true); setSaved(false); setError("")
-              try { await onUpdate(draft); setSaved(true) }
-              catch (error) { setError(backendError(error)) } finally { setBusy(false) }
+              setBusy(true)
+              setSaved(false)
+              setError("")
+              try {
+                await onUpdate(draft)
+                setSaved(true)
+              } catch (error) {
+                setError(backendError(error))
+              } finally {
+                setBusy(false)
+              }
             }}
           >
             Save Changes
@@ -1292,9 +1369,7 @@ export function AccountPage({
         </section>
         <section className="settings-card">
           <h2>Account Security</h2>
-          <p>
-            Use the recovery email to securely choose a new password.
-          </p>
+          <p>Use the recovery email to securely choose a new password.</p>
           <CommunityButton
             variant="secondary"
             onClick={() => navigate("forgot")}
@@ -1315,9 +1390,18 @@ export function AccountPage({
             className="danger-link"
             disabled={busy}
             onClick={async () => {
-              setBusy(true); setError("")
-              try { await rpc("request_account_deletion"); setError("Your deletion request was sent for administrative review.") }
-              catch (error) { setError(backendError(error)) } finally { setBusy(false) }
+              setBusy(true)
+              setError("")
+              try {
+                await rpc("request_account_deletion")
+                setError(
+                  "Your deletion request was sent for administrative review.",
+                )
+              } catch (error) {
+                setError(backendError(error))
+              } finally {
+                setBusy(false)
+              }
             }}
           >
             Request Account Deletion
@@ -1388,7 +1472,9 @@ function Progress({
   steps,
   current,
   goTo,
+  freely = false,
 }: {
+  freely?: boolean
   steps: string[]
   current: number
   goTo: (step: number) => void
@@ -1413,7 +1499,12 @@ function Progress({
                   : ""
             }
           >
-            <button onClick={() => index <= current && goTo(index)}>
+            <button
+              type="button"
+              aria-current={index === current ? "step" : undefined}
+              disabled={!freely && index > current}
+              onClick={() => goTo(index)}
+            >
               <i>
                 {index < current ? <Icon name="check" size={12} /> : index + 1}
               </i>
@@ -1438,7 +1529,11 @@ function FormShell({
   onDraft,
   onContinue,
   final = false,
+  freely = false,
+  onPublish,
 }: {
+  freely?: boolean
+  onPublish?: () => void
   busy?: boolean
   tone?: "default" | "mikvah"
   title: string
@@ -1463,33 +1558,55 @@ function FormShell({
         </div>
       </div>
       <div className="form-container form-layout">
-        <Progress steps={steps} current={step} goTo={target => { if (!busy) setStep(target) }} />
-        <section className="form-card" aria-busy={busy}><fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-          {children}
-          <div className="form-actions">
-            <div>
-              {step > 0 && (
-                <CommunityButton
-                  variant="ghost"
-                  onClick={() => setStep(step - 1)}
-                >
-                  ← Back
+        <Progress
+          freely={freely}
+          steps={steps}
+          current={step}
+          goTo={(target) => {
+            if (!busy) setStep(target)
+          }}
+        />
+        <section className="form-card" aria-busy={busy}>
+          <fieldset
+            disabled={busy}
+            style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
+          >
+            {children}
+            <div className="form-actions">
+              <div>
+                {step > 0 && (
+                  <CommunityButton
+                    variant="ghost"
+                    onClick={() => setStep(step - 1)}
+                  >
+                    ← Back
+                  </CommunityButton>
+                )}
+                <CommunityButton variant="secondary" onClick={onDraft}>
+                  Save as Draft
+                </CommunityButton>
+              </div>
+              {onPublish && !final && (
+                <CommunityButton onClick={onPublish}>
+                  Save &amp; Publish Now
                 </CommunityButton>
               )}
-              <CommunityButton variant="secondary" onClick={onDraft}>
-                Save as Draft
+              <CommunityButton
+                variant={onPublish ? "secondary" : "primary"}
+                onClick={final && onPublish ? onPublish : onContinue}
+              >
+                {final
+                  ? onPublish
+                    ? "Save & Publish Now"
+                    : "Submit for Review"
+                  : step === steps.length - 2
+                    ? "Review Submission"
+                    : "Continue"}{" "}
+                <Icon name="arrow" />
               </CommunityButton>
             </div>
-            <CommunityButton onClick={onContinue}>
-              {final
-                ? "Submit for Review"
-                : step === steps.length - 2
-                  ? "Review Submission"
-                  : "Continue"}{" "}
-              <Icon name="arrow" />
-            </CommunityButton>
-          </div>
-        </fieldset></section>
+          </fieldset>
+        </section>
       </div>
     </main>
   )
@@ -1506,13 +1623,19 @@ function AddressFields({
     <>
       <AddressAutocomplete
         value={data.address}
-        onChange={(value) => { update("address", value); update("mapLocation", "") }}
-        onSelect={item => {
+        onChange={(value) => {
+          update("address", value)
+          update("mapLocation", "")
+        }}
+        onSelect={(item) => {
           update("address", item.address_line1 || item.formatted)
           update("city", item.city || item.town || item.village || "")
           update("state", item.state_code || item.state || "")
           update("zip", item.postcode || "")
-          update("mapLocation", `${item.lat.toFixed(6)}, ${item.lon.toFixed(6)}`)
+          update(
+            "mapLocation",
+            `${item.lat.toFixed(6)}, ${item.lon.toFixed(6)}`,
+          )
         }}
       />
       <div className="form-grid form-grid--address">
@@ -1553,7 +1676,9 @@ function LocationField({
   const valid =
     !value ||
     parseCoordinates(value) !== null ||
-    /^https:\/\/(?:www\.)?(?:google\.[^/]+\/maps|maps\.app\.goo\.gl\/)/.test(value)
+    /^https:\/\/(?:www\.)?(?:google\.[^/]+\/maps|maps\.app\.goo\.gl\/)/.test(
+      value,
+    )
   return (
     <div className="location-field">
       <FormField
@@ -1590,6 +1715,98 @@ function SectionIntro({
   )
 }
 
+function AdminFormBar({
+  existing,
+  options,
+  onChange,
+}: {
+  existing?: Listing
+  options: AdminSaveOptions
+  onChange: (value: AdminSaveOptions) => void
+}) {
+  return (
+    <div className="admin-form-bar">
+      <strong>ADMIN EDIT MODE</strong>
+      <p>
+        {existing?.ownerId && existing.versionId
+          ? `Contributor: ${existing.ownerName}. Their ownership is preserved.`
+          : "Directory-managed listing · No contributor ownership will be assigned."}
+      </p>
+      {existing?.visibility === "archived" && (
+        <p>
+          Saving preserves the archive. Restore the listing in Admin Workspace
+          to make it public.
+        </p>
+      )}
+      <details>
+        <summary>Update notes (optional)</summary>
+        <label>
+          Internal admin note
+          <textarea
+            maxLength={10000}
+            rows={2}
+            value={options.internalNote || ""}
+            onChange={(event) =>
+              onChange({ ...options, internalNote: event.target.value })
+            }
+          />
+        </label>
+        <label>
+          Public update note
+          <textarea
+            maxLength={10000}
+            rows={2}
+            value={options.publicFeedback || ""}
+            onChange={(event) =>
+              onChange({ ...options, publicFeedback: event.target.value })
+            }
+          />
+        </label>
+      </details>
+    </div>
+  )
+}
+
+function adminPublishError(item: Listing): string {
+  if (
+    [item.name, item.address, item.city, item.state, item.zip].some(
+      (value) => !value.trim(),
+    )
+  )
+    return "Name and complete address are required before publishing. Check the first step."
+  if (item.type === "Mikvah") {
+    if (
+      !["Yes", "No", "Confirm before visiting", "Unknown"].includes(
+        item.data.appointmentRequired,
+      )
+    )
+      return "Choose appointment guidance before publishing."
+    if (
+      item.data.appointmentRequired === "Yes" &&
+      !item.data.appointmentPhone?.trim()
+    )
+      return "Appointment telephone is required when appointments are mandatory."
+  } else {
+    if (
+      item.locations?.some(
+        (location) => !location.name.trim() || !location.address.trim(),
+      )
+    )
+      return "Each additional location needs a name and address."
+    const schedules = [
+      ...(item.primarySchedules || []),
+      ...(item.locations || []).flatMap((location) => location.schedules || []),
+    ]
+    if (
+      schedules.some(
+        (schedule) => Object.keys(validateMinyanSchedule(schedule)).length,
+      )
+    )
+      return "Complete all Minyan schedule fields before publishing. Check the locations step."
+  }
+  return ""
+}
+
 export function MikvahForm({
   user,
   existing,
@@ -1598,9 +1815,11 @@ export function MikvahForm({
 }: {
   user: User
   existing?: Listing
-  onSave: (listing: Listing) => Promise<Listing>
+  onSave: (listing: Listing, options?: AdminSaveOptions) => Promise<Listing>
   navigate: Navigate
 }) {
+  const isAdmin = user.role === "admin"
+  const [adminOptions, setAdminOptions] = useState<AdminSaveOptions>({})
   const photo = useCoverPhoto(user.id, existing?.coverPhotoPath)
   const [step, setStep] = useState(0)
   const [saving, setSaving] = useState(false)
@@ -1616,15 +1835,17 @@ export function MikvahForm({
   })
   const [error, setError] = useState("")
   const update = (key: string, value: string) => {
-    setData(previous => ({ ...previous, [key]: value }))
+    setData((previous) => ({ ...previous, [key]: value }))
     setError("")
   }
   const listing = (status: ListingStatus): Listing => ({
     versionId: existing?.versionId,
     versionNumber: existing?.versionNumber,
     id: existing?.id || `mik-${Date.now()}`,
-    ownerId: user.id,
-    ownerName: user.name,
+    ownerId: existing?.ownerId ?? (isAdmin ? null : user.id),
+    ownerName:
+      existing?.ownerName || (isAdmin ? "Directory administrator" : user.name),
+    visibility: existing?.visibility,
     type: "Mikvah",
     name: data.name,
     address: data.address,
@@ -1644,7 +1865,7 @@ export function MikvahForm({
       (!data.name || !data.address || !data.city || !data.state || !data.zip)
     )
       return "Please complete all required basic information."
-    if (step === 1 && !data.permission)
+    if (!isAdmin && step === 1 && !data.permission)
       return "Please confirm you have permission to publish the contact details."
     if (
       step === 2 &&
@@ -1652,9 +1873,27 @@ export function MikvahForm({
       !data.appointmentPhone
     )
       return "Appointment telephone is required when appointments are mandatory."
-    if (step === 5 && !data.confirmed)
+    if (!isAdmin && step === 5 && !data.confirmed)
       return "Please confirm that the information is accurate and authorized."
     return ""
+  }
+  const publishAdmin = async () => {
+    if (!isAdmin || saving || photo.busy) return
+    const item = listing("Published")
+    const message = adminPublishError(item)
+    if (message) return setError(message)
+    setSaving(true)
+    try {
+      const saved = await onSave(
+        { ...item, coverPhotoPath: await photo.resolvePath() },
+        adminOptions,
+      )
+      navigate("admin-review", saved.id)
+    } catch (error) {
+      setError(backendError(error))
+    } finally {
+      setSaving(false)
+    }
   }
   const next = async () => {
     if (saving || photo.busy) return
@@ -1662,31 +1901,63 @@ export function MikvahForm({
     if (message) return setError(message)
     if (step < 5) setStep(step + 1)
     else {
+      if (isAdmin) return publishAdmin()
       const item = listing("Pending Review")
       setSaving(true)
-      try { const saved = await onSave({ ...item, coverPhotoPath: await photo.resolvePath() }); navigate("confirmation", saved.id) }
-      catch (error) { setError(backendError(error)) } finally { setSaving(false) }
+      try {
+        const saved = await onSave({
+          ...item,
+          coverPhotoPath: await photo.resolvePath(),
+        })
+        navigate("confirmation", saved.id)
+      } catch (error) {
+        setError(backendError(error))
+      } finally {
+        setSaving(false)
+      }
     }
   }
   const saveDraft = async () => {
     if (saving || photo.busy) return
     setSaving(true)
-    try { await onSave({ ...listing("Draft"), coverPhotoPath: await photo.resolvePath() }); navigate("dashboard") }
-    catch (error) { setError(backendError(error)) } finally { setSaving(false) }
+    try {
+      await onSave(
+        { ...listing("Draft"), coverPhotoPath: await photo.resolvePath() },
+        adminOptions,
+      )
+      navigate(isAdmin ? "admin" : "dashboard", isAdmin ? "all" : undefined)
+    } catch (error) {
+      setError(backendError(error))
+    } finally {
+      setSaving(false)
+    }
   }
   return (
     <FormShell
+      freely={isAdmin || Boolean(existing)}
+      onPublish={isAdmin ? publishAdmin : undefined}
       busy={saving || photo.busy}
       tone="mikvah"
       title={existing ? "Edit Mikvah" : "Register a Mikvah"}
       subtitle="Please provide accurate information so community members can easily find its location, contact details, and visiting information."
-      steps={mikvahSteps}
+      steps={
+        isAdmin
+          ? [...mikvahSteps.slice(0, -1), "Review & Publish"]
+          : mikvahSteps
+      }
       step={step}
       setStep={setStep}
       onDraft={saveDraft}
       onContinue={next}
       final={step === 5}
     >
+      {isAdmin && (
+        <AdminFormBar
+          existing={existing}
+          options={adminOptions}
+          onChange={setAdminOptions}
+        />
+      )}
       {error && (
         <div className="form-alert" role="alert">
           <Icon name="alert" />
@@ -1742,12 +2013,14 @@ export function MikvahForm({
               type="tel"
             />
           </div>
-          <Checkbox
-            checked={data.permission === "yes"}
-            onChange={(checked) => update("permission", checked ? "yes" : "")}
-          >
-            I have permission to publish the contact information provided.
-          </Checkbox>
+          {!isAdmin && (
+            <Checkbox
+              checked={data.permission === "yes"}
+              onChange={(checked) => update("permission", checked ? "yes" : "")}
+            >
+              I have permission to publish the contact information provided.
+            </Checkbox>
+          )}
         </>
       )}
       {step === 2 && (
@@ -1861,6 +2134,7 @@ export function MikvahForm({
       )}
       {step === 5 && (
         <Review
+          adminMode={isAdmin}
           title={data.name || "Untitled Mikvah"}
           sections={[
             [
@@ -1921,14 +2195,22 @@ export function MikvahForm({
           ]}
           onEdit={setStep}
         >
-          {photo.preview && <img src={photo.preview} alt="Cover photo for review" className="cover-photo-upload__preview" />}
-          <Checkbox
-            checked={data.confirmed === "yes"}
-            onChange={(checked) => update("confirmed", checked ? "yes" : "")}
-          >
-            I confirm that the information provided is accurate and that I am
-            authorized to submit and publish these details.
-          </Checkbox>
+          {photo.preview && (
+            <img
+              src={photo.preview}
+              alt="Cover photo for review"
+              className="cover-photo-upload__preview"
+            />
+          )}
+          {!isAdmin && (
+            <Checkbox
+              checked={data.confirmed === "yes"}
+              onChange={(checked) => update("confirmed", checked ? "yes" : "")}
+            >
+              I confirm that the information provided is accurate and that I am
+              authorized to submit and publish these details.
+            </Checkbox>
+          )}
         </Review>
       )}
     </FormShell>
@@ -1982,7 +2264,9 @@ function Review({
   sections,
   onEdit,
   children,
+  adminMode = false,
 }: {
+  adminMode?: boolean
   title: string
   sections: Array<[string, Array<[string, string]>]>
   onEdit: (step: number) => void
@@ -1990,8 +2274,12 @@ function Review({
 }) {
   return (
     <div className="review">
-      <SectionIntro title="Review Your Submission">
-        Check each section carefully before sending it to the directory team.
+      <SectionIntro
+        title={adminMode ? "Review Listing" : "Review Your Submission"}
+      >
+        {adminMode
+          ? "Check the listing before publishing it immediately or saving a draft."
+          : "Check each section carefully before sending it to the directory team."}
       </SectionIntro>
       <div className="review-title">
         <span>LISTING</span>
@@ -2029,9 +2317,11 @@ export function ShulForm({
 }: {
   user: User
   existing?: Listing
-  onSave: (listing: Listing) => Promise<Listing>
+  onSave: (listing: Listing, options?: AdminSaveOptions) => Promise<Listing>
   navigate: Navigate
 }) {
+  const isAdmin = user.role === "admin"
+  const [adminOptions, setAdminOptions] = useState<AdminSaveOptions>({})
   const photo = useCoverPhoto(user.id, existing?.coverPhotoPath)
   const [step, setStep] = useState(0)
   const [saving, setSaving] = useState(false)
@@ -2048,7 +2338,9 @@ export function ShulForm({
   const [locations, setLocations] = useState<AdditionalLocation[]>(
     existing?.locations || [],
   )
-  const [primarySchedules, setPrimarySchedules] = useState(existing?.primarySchedules || [])
+  const [primarySchedules, setPrimarySchedules] = useState(
+    existing?.primarySchedules || [],
+  )
   const [error, setError] = useState("")
   const [showScheduleErrors, setShowScheduleErrors] = useState(false)
   const [scheduleFocusTarget, setScheduleFocusTarget] = useState<string | null>(
@@ -2060,15 +2352,17 @@ export function ShulForm({
     setScheduleFocusTarget(null)
   }, [locations, scheduleFocusTarget])
   const update = (key: string, value: string) => {
-    setData(previous => ({ ...previous, [key]: value }))
+    setData((previous) => ({ ...previous, [key]: value }))
     setError("")
   }
   const listing = (status: ListingStatus): Listing => ({
     versionId: existing?.versionId,
     versionNumber: existing?.versionNumber,
     id: existing?.id || `shul-${Date.now()}`,
-    ownerId: user.id,
-    ownerName: user.name,
+    ownerId: existing?.ownerId ?? (isAdmin ? null : user.id),
+    ownerName:
+      existing?.ownerName || (isAdmin ? "Directory administrator" : user.name),
+    visibility: existing?.visibility,
     type: "Shul",
     name: data.name,
     address: data.address,
@@ -2084,6 +2378,24 @@ export function ShulForm({
     primarySchedules,
     locations,
   })
+  const publishAdmin = async () => {
+    if (!isAdmin || saving || photo.busy) return
+    const item = listing("Published")
+    const message = adminPublishError(item)
+    if (message) return setError(message)
+    setSaving(true)
+    try {
+      const saved = await onSave(
+        { ...item, coverPhotoPath: await photo.resolvePath() },
+        adminOptions,
+      )
+      navigate("admin-review", saved.id)
+    } catch (error) {
+      setError(backendError(error))
+    } finally {
+      setSaving(false)
+    }
+  }
   const next = async () => {
     if (saving || photo.busy) return
     if (
@@ -2092,12 +2404,17 @@ export function ShulForm({
     )
       return setError("Please complete all required Shul information.")
     if (step === 2 || step === 4) {
-      const hasInvalidSchedule = primarySchedules.some(schedule => Object.keys(validateMinyanSchedule(schedule)).length > 0) || locations.some((location) =>
-        (location.schedules || []).some(
+      const hasInvalidSchedule =
+        primarySchedules.some(
           (schedule) =>
             Object.keys(validateMinyanSchedule(schedule)).length > 0,
-        ),
-      )
+        ) ||
+        locations.some((location) =>
+          (location.schedules || []).some(
+            (schedule) =>
+              Object.keys(validateMinyanSchedule(schedule)).length > 0,
+          ),
+        )
       if (hasInvalidSchedule) {
         setShowScheduleErrors(true)
         setError("Please complete the highlighted Minyan schedule fields.")
@@ -2105,16 +2422,26 @@ export function ShulForm({
         return
       }
     }
-    if (step === 4 && !data.confirmed)
+    if (!isAdmin && step === 4 && !data.confirmed)
       return setError(
         "Please confirm that the information is accurate and authorized.",
       )
     if (step < 4) setStep(step + 1)
     else {
+      if (isAdmin) return publishAdmin()
       const item = listing("Pending Review")
       setSaving(true)
-      try { const saved = await onSave({ ...item, coverPhotoPath: await photo.resolvePath() }); navigate("confirmation", saved.id) }
-      catch (error) { setError(backendError(error)) } finally { setSaving(false) }
+      try {
+        const saved = await onSave({
+          ...item,
+          coverPhotoPath: await photo.resolvePath(),
+        })
+        navigate("confirmation", saved.id)
+      } catch (error) {
+        setError(backendError(error))
+      } finally {
+        setSaving(false)
+      }
     }
   }
   const addLocation = () =>
@@ -2192,21 +2519,41 @@ export function ShulForm({
   }
   return (
     <FormShell
+      freely={isAdmin || Boolean(existing)}
+      onPublish={isAdmin ? publishAdmin : undefined}
       busy={saving || photo.busy}
       title={existing ? "Edit Shul" : "Register a Shul"}
       subtitle="Help your community find accurate Shul information, Gabbai contact details, and Minyan locations."
-      steps={shulSteps}
+      steps={
+        isAdmin ? [...shulSteps.slice(0, -1), "Review & Publish"] : shulSteps
+      }
       step={step}
       setStep={setStep}
       onDraft={async () => {
         if (saving || photo.busy) return
         setSaving(true)
-        try { await onSave({ ...listing("Draft"), coverPhotoPath: await photo.resolvePath() }); navigate("dashboard") }
-        catch (error) { setError(backendError(error)) } finally { setSaving(false) }
+        try {
+          await onSave(
+            { ...listing("Draft"), coverPhotoPath: await photo.resolvePath() },
+            adminOptions,
+          )
+          navigate(isAdmin ? "admin" : "dashboard", isAdmin ? "all" : undefined)
+        } catch (error) {
+          setError(backendError(error))
+        } finally {
+          setSaving(false)
+        }
       }}
       onContinue={next}
       final={step === 4}
     >
+      {isAdmin && (
+        <AdminFormBar
+          existing={existing}
+          options={adminOptions}
+          onChange={setAdminOptions}
+        />
+      )}
       {error && (
         <div className="form-alert" role="alert">
           <Icon name="alert" />
@@ -2262,11 +2609,33 @@ export function ShulForm({
       )}
       {step === 2 && (
         <>
-          <SectionIntro title="Main Shul Schedule">Add the schedules for your primary prayer location.</SectionIntro>
-          <MinyanScheduleEditor locationId="primary-form" locationLabel="Main Shul" schedules={primarySchedules} showErrors={showScheduleErrors}
-            onAdd={() => setPrimarySchedules(current => [...current, createMinyanSchedule()])}
-            onChange={(id, changes) => setPrimarySchedules(current => current.map(schedule => schedule.id === id ? { ...schedule, ...changes } : schedule))}
-            onRemove={id => setPrimarySchedules(current => current.filter(schedule => schedule.id !== id))} />
+          <SectionIntro title="Main Shul Schedule">
+            Add the schedules for your primary prayer location.
+          </SectionIntro>
+          <MinyanScheduleEditor
+            locationId="primary-form"
+            locationLabel="Main Shul"
+            schedules={primarySchedules}
+            showErrors={showScheduleErrors}
+            onAdd={() =>
+              setPrimarySchedules((current) => [
+                ...current,
+                createMinyanSchedule(),
+              ])
+            }
+            onChange={(id, changes) =>
+              setPrimarySchedules((current) =>
+                current.map((schedule) =>
+                  schedule.id === id ? { ...schedule, ...changes } : schedule,
+                ),
+              )
+            }
+            onRemove={(id) =>
+              setPrimarySchedules((current) =>
+                current.filter((schedule) => schedule.id !== id),
+              )
+            }
+          />
           <SectionIntro title="Additional Minyan Locations">
             Add affiliated prayer spaces outside the Shul's primary location.
             This section is optional.
@@ -2316,9 +2685,17 @@ export function ShulForm({
                     ]}
                   />
                 </div>
-                <AddressAutocomplete label="Address / GPS" required={false} value={location.address}
-                  onChange={value => changeLocation(location.id, "address", value)}
-                  onSelect={item => changeLocation(location.id, "address", item.formatted)} />
+                <AddressAutocomplete
+                  label="Address / GPS"
+                  required={false}
+                  value={location.address}
+                  onChange={(value) =>
+                    changeLocation(location.id, "address", value)
+                  }
+                  onSelect={(item) =>
+                    changeLocation(location.id, "address", item.formatted)
+                  }
+                />
                 <MinyanScheduleEditor
                   locationId={location.id}
                   locationLabel={`Location ${index + 1}${
@@ -2363,6 +2740,7 @@ export function ShulForm({
       )}
       {step === 4 && (
         <Review
+          adminMode={isAdmin}
           title={data.name || "Untitled Shul"}
           sections={[
             [
@@ -2411,14 +2789,22 @@ export function ShulForm({
           ]}
           onEdit={setStep}
         >
-          {photo.preview && <img src={photo.preview} alt="Cover photo for review" className="cover-photo-upload__preview" />}
-          <Checkbox
-            checked={data.confirmed === "yes"}
-            onChange={(checked) => update("confirmed", checked ? "yes" : "")}
-          >
-            I confirm that the information provided is accurate and that I am
-            authorized to submit and publish these details.
-          </Checkbox>
+          {photo.preview && (
+            <img
+              src={photo.preview}
+              alt="Cover photo for review"
+              className="cover-photo-upload__preview"
+            />
+          )}
+          {!isAdmin && (
+            <Checkbox
+              checked={data.confirmed === "yes"}
+              onChange={(checked) => update("confirmed", checked ? "yes" : "")}
+            >
+              I confirm that the information provided is accurate and that I am
+              authorized to submit and publish these details.
+            </Checkbox>
+          )}
         </Review>
       )}
     </FormShell>
@@ -2473,14 +2859,56 @@ export function ConfirmationPage({
   )
 }
 
-export function MikvahDirectory({ listings, navigate, initialQuery = "", initialOrigin }: { listings: Listing[]; navigate: Navigate; initialQuery?: string; initialOrigin?: [number, number] | null }) {
-  const places = useMemo(() => listingPlaces(listings).filter(place => place.kind === "Mikvah"), [listings])
-  return <main className="mikvah-directory-page">
-    <section className="directory-hero"><div className="portal-container"><p className="eyebrow">TRUSTED COMMUNITY INFORMATION</p><h1>Find a Mikvah</h1><p>Explore approved Mikvah listings throughout the Catskills. Search an address or use your location to find nearby facilities.</p></div></section>
-    <section className="directory-results"><div className="portal-container"><div className="section-title"><h2>Mikvah Listings</h2><CommunityButton variant="secondary" onClick={() => navigate("mikvah-form")}><Icon name="plus" /> Add a Mikvah</CommunityButton></div>
-      <DirectoryExplorer places={places} initialOrigin={initialOrigin} initialQuery={initialQuery} onOpen={place => navigate(place.route, place.listingId)} />
-    </div></section>
-  </main>
+export function MikvahDirectory({
+  listings,
+  navigate,
+  initialQuery = "",
+  initialOrigin,
+}: {
+  listings: Listing[]
+  navigate: Navigate
+  initialQuery?: string
+  initialOrigin?: [number, number] | null
+}) {
+  const content = useSiteContent()
+  const places = useMemo(
+    () => listingPlaces(listings).filter((place) => place.kind === "Mikvah"),
+    [listings],
+  )
+  return (
+    <main className="mikvah-directory-page">
+      <section className="directory-hero">
+        <div className="portal-container">
+          <p className="eyebrow">CATSKILLS COMMUNITY MIKVAOS</p>
+          <h1 className="editable-copy">{content.mikvahHeroTitle}</h1>
+          <p className="editable-copy">{content.mikvahHeroSubtitle}</p>
+        </div>
+      </section>
+      <p className="portal-container public-notice">
+        {content.mikvahDisclaimer}
+      </p>
+      <section className="directory-results">
+        <div className="portal-container">
+          <div className="section-title">
+            <h2>Mikvah Listings</h2>
+            <CommunityButton
+              variant="secondary"
+              onClick={() => navigate("mikvah-form")}
+            >
+              <Icon name="plus" /> Add a Mikvah
+            </CommunityButton>
+          </div>
+          <DirectoryExplorer
+            places={places}
+            townOptions={mikvahTowns}
+            initialOrigin={initialOrigin}
+            initialQuery={initialQuery}
+            onOpen={(place) => navigate(place.route, place.listingId)}
+          />
+        </div>
+      </section>
+    </main>
+  )
 }
 
 export function MikvahDetail({
@@ -2503,22 +2931,43 @@ export function MikvahDetail({
       </main>
     )
   const data = listing.data
-  const rows: Array<[string, string]> = [
-    ["Contact Person", data.contactPerson],
-    ["Contact Telephone", data.contactPhone],
-    ["Rav / Hashgacha", data.rav],
-    ["Rav's Telephone", data.ravPhone],
-    ["Appointment Required", data.appointmentRequired],
+  const address = [listing.address, listing.city, listing.state, listing.zip]
+    .filter(Boolean)
+    .join(", ")
+  const phone = data.appointmentPhone || data.contactPhone
+  const appointment =
+    data.appointmentRequired === "Yes"
+      ? "Appointment required"
+      : data.appointmentRequired === "No"
+        ? "Appointment not required"
+        : "Confirm appointment requirements"
+  const contactRows = [
+    ["Attendant / Contact", data.contactPerson || "Ask when calling", false],
     [
-      "Appointment Telephone",
-      data.appointmentRequired === "Yes" ? data.appointmentPhone : "",
+      "Contact telephone",
+      data.contactPhone || "Not listed — check the source below",
+      true,
     ],
-    ["Operating Season", data.season],
-    ["Summer Hours", formatHours(data, "summer")],
-    ["Winter Hours", formatHours(data, "winter")],
-    ["Friday / Erev Shabbos Hours", data.fridayHours],
-    ["Motzei Shabbos Hours", data.motzeiHours],
+    [
+      "Appointment telephone",
+      data.appointmentPhone || "Use the listed contact number, if available",
+      true,
+    ],
+    ["Rav / Hashgacha", data.rav || "Confirm directly with the Mikvah", false],
+    [
+      "Rav’s telephone",
+      data.ravPhone || "Ask the attendant for contact details",
+      true,
+    ],
+  ] as const
+  const hoursRows = [
+    ["Operating season", data.season],
+    ["Summer", formatHours(data, "summer")],
+    ["Winter", formatHours(data, "winter")],
+    ["Friday / Erev Shabbos", data.fridayHours],
+    ["Motzei Shabbos", data.motzeiHours],
   ]
+  const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(listing.mapLocation || address)}`
   return (
     <main className="mikvah-detail-page">
       <section className="detail-hero">
@@ -2529,72 +2978,200 @@ export function MikvahDetail({
           >
             ← Back to Mikvah directory
           </button>
-          <p className="eyebrow">APPROVED MIKVAH</p>
-          <h1>{listing.name}</h1>
-          <p>
-            {listing.address}, {listing.city}, {listing.state} {listing.zip}
-          </p>
-          <CommunityButton
-            onClick={() =>
-              window.open(
-                `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(listing.mapLocation || `${listing.address}, ${listing.city}, ${listing.state}`)}`,
-                "_blank",
-              )
-            }
-          >
-            Get Directions
-          </CommunityButton>
+          <div className="mikvah-detail-header">
+            <div>
+              <span className="mikvah-town-badge">
+                {listing.city || "Catskills"}
+              </span>
+              <h1>{listing.name}</h1>
+              <p className="mikvah-detail-address">{address}</p>
+              <p>
+                Community-sourced visiting information · Please confirm
+                directly.
+              </p>
+            </div>
+            <div className="mikvah-actions">
+              <ListingEditActions id={listing.id} type="Mikvah" />
+              {phone && (
+                <a
+                  className="button button--primary"
+                  href={`tel:${phone.replace(/[^+\d]/g, "")}`}
+                >
+                  Call the Mikvah <Icon name="phone" />
+                </a>
+              )}
+              <a
+                className="button button--secondary"
+                href={directionsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Get Directions <Icon name="arrow" />
+              </a>
+            </div>
+          </div>
         </div>
       </section>
-      {listing.coverPhotoPath && <div className="portal-container listing-detail-cover"><ListingMedia name={listing.name} kind="Mikvah" address={[listing.address, listing.city, listing.state, listing.zip].filter(Boolean).join(", ")} mapLocation={listing.mapLocation} photoPath={listing.coverPhotoPath} /></div>}
-      <div className="portal-container"><DirectoryExplorer compact places={listingPlaces([listing])} onOpen={() => {}} /></div>
-      <section className="public-detail">
-        <div className="portal-container public-detail__grid">
-          <div>
-            <h2>Visiting Information</h2>
-            <dl>
-              {rows
-                .filter(([, value]) => value)
-                .map(([label, value]) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>{value}</dd>
-                  </div>
-                ))}
-            </dl>
-            {data.additionalInfo && (
-              <div className="instructions">
-                <h3>Special Instructions</h3>
-                <p>{data.additionalInfo}</p>
-              </div>
-            )}
-          </div>
-          <aside>
-            <span>
-              {data.sourceLabel
-                ? "PUBLIC DIRECTORY SOURCE"
-                : "LAST VERIFIED UPDATE"}
-            </span>
-            <strong>
-              {data.sourceLabel || displayDate(listing.updatedAt)}
-            </strong>
-            <p>
-              {data.sourceLabel
-                ? `Information sourced from ${data.sourceLabel}. Please confirm details directly before visiting.`
-                : "Information is provided by an authorized contributor and reviewed before publication."}
-            </p>
-            {data.sourceUrl && (
-              <CommunityButton
-                variant="secondary"
-                onClick={() =>
-                  window.open(data.sourceUrl, "_blank", "noopener,noreferrer")
-                }
-              >
-                View Original Source
-              </CommunityButton>
-            )}
-          </aside>
+      {listing.coverPhotoPath && (
+        <div className="portal-container listing-detail-cover">
+          <ListingMedia
+            name={listing.name}
+            kind="Mikvah"
+            address={address}
+            mapLocation={listing.mapLocation}
+            photoPath={listing.coverPhotoPath}
+          />
         </div>
+      )}
+      <section
+        className="public-detail"
+        aria-labelledby="mikvah-visiting-heading"
+      >
+        <div className="portal-container">
+          <div className="mikvah-visiting-intro">
+            <h2 id="mikvah-visiting-heading">Visiting Information</h2>
+            <p>
+              Make arrangements with the attendant before travelling, especially
+              during the quieter months or before Shabbos and Yom Tov.
+            </p>
+          </div>
+          <div className="mikvah-visit-layout">
+            <div className="mikvah-visit-cards">
+              <section
+                className="mikvah-info-card"
+                aria-labelledby="mikvah-contact-heading"
+              >
+                <div className="mikvah-info-card__heading">
+                  <h3 id="mikvah-contact-heading">Contact & Appointments</h3>
+                  <span className="mikvah-appointment-badge">
+                    {appointment}
+                  </span>
+                </div>
+                <dl>
+                  {contactRows.map(([label, value, isPhone]) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>
+                        {isPhone && /\d{3}/.test(value) ? (
+                          <a
+                            className="mikvah-phone-link"
+                            href={`tel:${value.replace(/[^+\d]/g, "")}`}
+                          >
+                            {value}
+                          </a>
+                        ) : (
+                          value
+                        )}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="mikvah-card-note">
+                  Please respect the attendant’s calling hours. For personal
+                  questions, speak privately with your Rav or Rebbetzin.
+                </p>
+              </section>
+              <section
+                className="mikvah-info-card"
+                aria-labelledby="mikvah-hours-heading"
+              >
+                <div className="mikvah-info-card__heading">
+                  <h3 id="mikvah-hours-heading">Hours & Seasonal Schedule</h3>
+                  <span className="mikvah-season-badge">
+                    {data.season || "Seasonal opening unconfirmed"}
+                  </span>
+                </div>
+                <dl>
+                  {hoursRows.map(([label, value]) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd
+                        className={
+                          !value ? "mikvah-hours-unconfirmed" : undefined
+                        }
+                      >
+                        {value || "Call to confirm"}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="mikvah-card-note">
+                  Erev Yom Tov arrangements may differ. Confirm arrival times
+                  and preparation facilities directly with the attendant.
+                </p>
+              </section>
+              {data.additionalInfo && (
+                <section className="mikvah-info-card">
+                  <h3>Notes for Your Visit</h3>
+                  <p>{data.additionalInfo}</p>
+                </section>
+              )}
+            </div>
+            <aside
+              className="mikvah-visit-aside"
+              aria-label="Location and source verification"
+            >
+              <h3>Location & Directions</h3>
+              <address>{address}</address>
+              <a
+                className="button button--primary"
+                href={directionsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Directions in Google Maps <Icon name="arrow" />
+              </a>
+              <div className="mikvah-source-verification">
+                <span className="mikvah-source-badge">
+                  {data.sourceLabel
+                    ? "Public directory source"
+                    : "Community submission"}
+                </span>
+                <h3>{data.sourceLabel || "Reviewed before publication"}</h3>
+                <p>
+                  {data.sourceLabel
+                    ? "The source provides location and contact details. Hours and appointment requirements may need direct confirmation."
+                    : "Directory information is reviewed before publication. Please confirm details before visiting."}
+                </p>
+                {data.sourceUrl && (
+                  <a
+                    className="text-link"
+                    href={data.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    View{" "}
+                    {data.sourceLabel?.includes("Mikvah.org")
+                      ? "Mikvah.org"
+                      : "original"}{" "}
+                    listing <Icon name="arrow" size={16} />
+                  </a>
+                )}
+                {!data.sourceLabel && (
+                  <p className="mikvah-card-note">
+                    Last updated {displayDate(listing.updatedAt)}
+                  </p>
+                )}
+              </div>
+              <p className="mikvah-card-note">
+                A directory listing is a starting point for planning your visit.
+                Confirm the entrance, current hours, and availability with the
+                Mikvah.
+              </p>
+            </aside>
+          </div>
+        </div>
+      </section>
+      <section
+        className="portal-container mikvah-detail-map"
+        aria-label="Mikvah location map"
+      >
+        <h2>Find the Location</h2>
+        <DirectoryExplorer
+          compact
+          places={listingPlaces([listing])}
+          onOpen={() => {}}
+        />
       </section>
     </main>
   )

@@ -60,7 +60,7 @@ export default function DirectoryMapCanvas({ places, selected, onSelect, origin,
       marker.getElement().setAttribute('aria-pressed', String(id === selected))
     })
     const place = places.find(item => item.id === selected)
-    if (place) map.current?.easeTo({ center: place.point, duration: 300 })
+    if (place) map.current?.easeTo({ center: place.point, duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300 })
   }, [selected, extent, origin?.[0], origin?.[1], reset])
   return <><div ref={container} className="directory-map-canvas" role="region" aria-label="Interactive directory map" /><div className="directory-map-legend" aria-label="Map pin legend"><span><i className="directory-map-legend__mikvah" aria-hidden="true" />Mikvah</span><span><i className="directory-map-legend__shul" aria-hidden="true" />Shul</span></div>{error && <p role="status">{error}</p>}</>
 }

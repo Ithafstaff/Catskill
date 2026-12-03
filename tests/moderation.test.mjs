@@ -1,3 +1,4 @@
+import { migrateAdminEditing, adminDatabaseCases } from "./adminDatabaseCases.mjs"
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"
@@ -44,6 +45,7 @@ test("PostgreSQL moderation boundaries and workflow", async (t) => {
       "utf8",
     ),
   )
+  await migrateAdminEditing(db, false)
   for (const id of [owner, admin, other, unverified]) {
     await db.query(`insert into auth.users values($1,$2,$3,$4)`, [
       id,
@@ -372,6 +374,7 @@ test("PostgreSQL moderation boundaries and workflow", async (t) => {
   await t.test(
     "source import is repeatable and preserves attribution without fabricated confirmations",
     async () => {
+      await db.exec(await readFile(new URL("../supabase/migrations/202611180001_admin_edit_power.sql", import.meta.url), "utf8"))
       const source = await readFile(
         new URL(
           "../supabase/migrations/202610290002_import_directory.sql",
@@ -384,7 +387,7 @@ test("PostgreSQL moderation boundaries and workflow", async (t) => {
       assert.equal(
         (await db.query("select count(*)::int n from public.listing_sources"))
           .rows[0].n,
-        9,
+        12,
       )
       assert.equal(
         (
@@ -449,6 +452,7 @@ test("PostgreSQL moderation boundaries and workflow", async (t) => {
       }
     },
   )
+  await adminDatabaseCases(t, { db, as, owner, other, admin, unverified })
   await t.test(
     "deleting an account retains published listings and anonymized review history",
     async () => {

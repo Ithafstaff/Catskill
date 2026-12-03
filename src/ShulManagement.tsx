@@ -196,7 +196,12 @@ function ManagementDialog({
           ×
         </button>
       </div>
-      <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>{children}</fieldset>
+      <fieldset
+        disabled={busy}
+        style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
+      >
+        {children}
+      </fieldset>
     </dialog>
   )
 }
@@ -205,11 +210,16 @@ export default function ShulManagementPage({
   listing,
   navigate,
   onUpdate,
+  isAdmin = false,
 }: {
+  isAdmin?: boolean
   listing?: Listing
   navigate: Navigate
   onUpdate: (update: ListingUpdater) => Promise<boolean>
 }) {
+  const [publishChanges, setPublishChanges] = useState(
+    listing?.visibility === "published" || listing?.status === "Published",
+  )
   const savingRef = useRef(false)
   const [saving, setSaving] = useState(false)
   const [overlay, setOverlay] = useState<OverlayState | null>(null)
@@ -235,29 +245,43 @@ export default function ShulManagementPage({
 
   const persist = async (update: (current: Listing) => Listing | null) => {
     if (savingRef.current) return false
-    savingRef.current = true; setSaving(true)
+    savingRef.current = true
+    setSaving(true)
     setSaveError("")
     let changed = false
     let saved = false
-    try { saved = await onUpdate((current) => {
-      const updated = update(current)
-      if (!updated || updated === current) return current
-      changed = true
-      const now = new Date().toISOString()
-      const shouldResubmit =
-        current.status !== "Draft" && current.status !== "Pending Review"
-      return {
-        ...updated,
-        status: shouldResubmit ? "Pending Review" : current.status,
-        submittedAt: shouldResubmit ? now : current.submittedAt,
-        updatedAt: now,
-      }
-    })
-
+    try {
+      saved = await onUpdate((current) => {
+        const updated = update(current)
+        if (!updated || updated === current) return current
+        changed = true
+        const now = new Date().toISOString()
+        const shouldResubmit =
+          current.status !== "Draft" && current.status !== "Pending Review"
+        return {
+          ...updated,
+          status: isAdmin
+            ? publishChanges
+              ? "Published"
+              : "Draft"
+            : shouldResubmit
+              ? "Pending Review"
+              : current.status,
+          submittedAt: shouldResubmit ? now : current.submittedAt,
+          updatedAt: now,
+        }
+      })
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "Could not save. Please retry.")
+      setSaveError(
+        error instanceof Error
+          ? error.message
+          : "Could not save. Please retry.",
+      )
       return false
-    } finally { savingRef.current = false; setSaving(false) }
+    } finally {
+      savingRef.current = false
+      setSaving(false)
+    }
     if (!saved || !changed) {
       setSaveError(
         changed
@@ -268,7 +292,13 @@ export default function ShulManagementPage({
     }
 
     setSaveError("")
-    setSuccessMessage("Your changes have been saved.")
+    setSuccessMessage(
+      isAdmin
+        ? publishChanges
+          ? "Changes saved. Published listings are updated immediately; archived listings remain hidden."
+          : "Your changes have been saved to the draft."
+        : "Your changes have been saved.",
+    )
     return true
   }
 
@@ -447,7 +477,9 @@ export default function ShulManagementPage({
             This Shul could not be found or you do not have permission to manage
             it.
           </p>
-          <CommunityButton onClick={() => navigate("dashboard")}>
+          <CommunityButton
+            onClick={() => navigate(isAdmin ? "admin" : "dashboard")}
+          >
             Back to My Listings
           </CommunityButton>
         </div>
@@ -693,9 +725,20 @@ export default function ShulManagementPage({
                 ))}
               </select>
             </label>
-            <AddressAutocomplete label="Address / GPS" required={false} value={editor.address}
-              onChange={address => setOverlay({ type: "location", editor: { ...editor, address } })}
-              onSelect={item => setOverlay({ type: "location", editor: { ...editor, address: item.formatted } })} />
+            <AddressAutocomplete
+              label="Address / GPS"
+              required={false}
+              value={editor.address}
+              onChange={(address) =>
+                setOverlay({ type: "location", editor: { ...editor, address } })
+              }
+              onSelect={(item) =>
+                setOverlay({
+                  type: "location",
+                  editor: { ...editor, address: item.formatted },
+                })
+              }
+            />
             <div className="shul-management-dialog__actions">
               <CommunityButton variant="secondary" onClick={closeOverlay}>
                 Cancel
@@ -736,8 +779,9 @@ export default function ShulManagementPage({
             </p>
             {listing.status === "Published" && (
               <p className="shul-management-dialog__warning">
-                Removing a schedule returns the listing to Pending Review until
-                the change is approved.
+                {isAdmin
+                  ? "Removing a schedule follows your publish setting."
+                  : "Removing a schedule returns the listing to Pending Review until the change is approved."}
               </p>
             )}
             <div className="shul-management-dialog__actions">
@@ -778,8 +822,9 @@ export default function ShulManagementPage({
           </p>
           {listing.status === "Published" && (
             <p className="shul-management-dialog__warning">
-              Removing a location returns the listing to Pending Review until
-              the change is approved.
+              {isAdmin
+                ? "Removing a location follows your publish setting."
+                : "Removing a location returns the listing to Pending Review until the change is approved."}
             </p>
           )}
           <div className="shul-management-dialog__actions">
@@ -796,14 +841,14 @@ export default function ShulManagementPage({
   }
 
   return (
-    <PortalLayout navigate={navigate} active="listings">
+    <PortalLayout navigate={navigate} active="listings" adminMode={isAdmin}>
       <div className="shul-management">
         <button
           type="button"
           className="shul-management__back"
-          onClick={() => navigate("dashboard")}
+          onClick={() => navigate(isAdmin ? "admin" : "dashboard")}
         >
-          <Icon name="chevron" /> My Listings
+          <Icon name="chevron" /> {isAdmin ? "Admin Workspace" : "My Listings"}
         </button>
         {saving && <p role="status">Saving changes to the server…</p>}
         <header className="shul-management__header">
@@ -821,7 +866,7 @@ export default function ShulManagementPage({
               variant="secondary"
               onClick={() => navigate("shul-form", listing.id)}
             >
-              Edit Shul Details
+              Edit Full Shul Details
             </CommunityButton>
           </div>
         </header>
@@ -837,9 +882,24 @@ export default function ShulManagementPage({
           </p>
         )}
         <p className="shul-management__review-note">
-          <Icon name="alert" /> {reviewMessage(listing.status)}
+          <Icon name="alert" />{" "}
+          {isAdmin
+            ? "Admin edit mode · Contributor ownership is preserved. Archived listings stay hidden until restored."
+            : reviewMessage(listing.status)}
         </p>
 
+        {isAdmin && (
+          <label className="admin-publish-choice">
+            <input
+              type="checkbox"
+              checked={publishChanges}
+              disabled={saving}
+              onChange={(event) => setPublishChanges(event.target.checked)}
+            />{" "}
+            Publish schedule and location changes immediately (otherwise save a
+            draft)
+          </label>
+        )}
         <section
           className="shul-management__overview"
           aria-labelledby="shul-overview-heading"

@@ -15,6 +15,13 @@ node_modules/
 !.env.example
 !.env.sample
 !.env.template
+!.env.*.example
+!.env.*.sample
+!.env.*.template
+
+# Supabase's documented auth-email secrets file and equivalent worker secrets
+# (see supabase/README.md); keep *.env.example/sample/template trackable.
+*-secrets.env
 
 # Private keys and key containers; public PEM certificates remain trackable.
 *.key

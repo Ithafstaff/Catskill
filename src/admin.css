@@ -14,3 +14,36 @@
 .admin-comparison { display:grid;grid-template-columns:1fr 1fr;gap:24px }.admin-comparison>section { min-width:0 }.admin-comparison>section+section { border-left:1px solid var(--line);padding-left:24px }.admin-fields div { border-bottom:1px solid var(--line);padding:12px 0 }.admin-fields dt { font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--slate);margin-bottom:6px }.admin-fields dd { margin:0;font-size:14px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere }.admin-location,.admin-event { padding:16px 0;border-bottom:1px solid var(--line) }.admin-event small { display:block;color:var(--slate);margin-top:6px }.admin-private { background:var(--warm);padding:12px;border-radius:6px }.backend-notice { background:var(--warm);padding:16px 32px;color:var(--navy);font-size:14px }.backend-notice button { margin-left:16px;text-decoration:underline }
 @media(max-width:900px){.admin-metrics{grid-template-columns:1fr 1fr}.admin-review-layout{grid-template-columns:1fr}.admin-decision{position:static}.admin-heading{align-items:start}.admin-workspace{width:calc(100% - 32px)}}
 @media(max-width:600px){.admin-heading{flex-direction:column}.admin-heading h1{font-size:30px}.admin-panel{padding:18px}.admin-comparison{grid-template-columns:1fr}.admin-comparison>section+section{border-left:0;border-top:1px solid var(--line);padding-left:0;padding-top:20px}.admin-metrics article{padding:16px}.admin-panel-title{flex-wrap:wrap}}
+
+.admin-action-bar, .admin-edit-actions, .admin-table-actions { display:flex;align-items:center;gap:12px;flex-wrap:wrap }
+.admin-table-actions { min-width:150px }
+.admin-table-actions button, .admin-edit-actions button { min-height:44px;text-underline-offset:4px }
+.admin-edit-actions { font-size:14px;line-height:1.5 }
+.admin-tabs { overflow-x:auto;gap:20px }
+.admin-tabs button { flex-shrink:0;min-height:44px }
+.website-content-editor > p { color:var(--slate);margin-bottom:24px }
+.website-content-editor fieldset { padding:0;border:0;min-width:0 }
+.website-content-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;margin-bottom:28px;align-items:start }
+.website-content-group { min-width:0;border-top:1px solid var(--line);padding-top:24px }
+.website-content-group label, .admin-form-bar label { display:grid;gap:8px;margin-bottom:18px;font-size:14px;font-weight:500 }
+.website-content-group input, .website-content-group textarea, .admin-form-bar textarea { width:100%;min-width:0;padding:12px;border:1px solid var(--line-dark);border-radius:7px;background:white;color:var(--navy);font:inherit;line-height:1.6;resize:vertical }
+.admin-form-bar { background:var(--cream);padding:20px;border:1px solid var(--line);border-radius:8px;margin-bottom:28px }
+.admin-form-bar > strong { font-size:12px;letter-spacing:.06em }
+.admin-form-bar p { margin:10px 0;line-height:1.6;font-size:14px }
+.admin-form-bar summary { cursor:pointer;padding:10px 0;font-size:14px }
+.admin-publish-choice { display:flex;gap:10px;align-items:center;margin:20px 0;font-size:14px;line-height:1.6 }
+.admin-publish-choice input { width:18px;height:18px;flex-shrink:0 }
+.site-announcement { text-align:center;padding:14px 24px;background:var(--gold-pale);color:var(--navy);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6 }
+.editable-copy, .public-notice { white-space:pre-line;overflow-wrap:anywhere }
+.public-notice { color:var(--slate);font-size:14px;padding-top:24px }
+.website-content-editor :is(input,textarea,button):focus-visible, .admin-form-bar :is(textarea,summary):focus-visible, .admin-edit-actions button:focus-visible { outline:2px solid var(--navy);outline-offset:3px }
+@media(max-width:700px){.website-content-grid{grid-template-columns:1fr;gap:24px}.admin-action-bar{gap:8px}.admin-heading .admin-action-bar{width:100%}.admin-heading .button{flex:1 1 auto}.admin-tabs{gap:16px}.admin-form-bar{padding:16px}}
+
+.form-layout > * { min-width:0 }
+.form-card { min-width:0 }
+.form-card > fieldset > :is(.form-field,.location-field,.form-grid,.choice-control,.hours-block,.check-control,.conditional-field,.privacy-callout) { margin-top:22px }
+.form-actions { flex-wrap:wrap }
+.admin-form-bar { overflow-wrap:anywhere }
+@media(max-width:900px){.form-layout{grid-template-columns:minmax(0,1fr)}.form-progress{min-width:0}.form-progress ol{max-width:100%}}
+
+.footer__contact a { overflow-wrap:anywhere }

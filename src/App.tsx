@@ -1,3 +1,16 @@
+import {
+  adminDirectoryListings,
+  findEditableListing,
+} from "./lib/adminListings"
+import { appRoutePath } from "./lib/appRoutes"
+import ListingEditActions, { AdminEditingContext } from "./AdminEditing"
+import {
+  defaultSiteContent,
+  resolveSiteContent,
+  SiteContentContext,
+  useSiteContent,
+  type SiteContent,
+} from "./SiteContent"
 import { useEffect, useMemo, useRef, useState } from "react"
 import {
   AccountPage,
@@ -22,18 +35,35 @@ import DirectoryExplorer from "./DirectoryExplorer"
 import { listingPlaces, shulPlaces } from "./lib/mapPlaces"
 import MikvahHomePage, { mikvahHeroImage } from "./MikvahHome"
 import { catskillsMikvahListings } from "./MikvahListings"
-import { formatMinyanSchedule } from "./MinyanSchedule"
+import { createSampleMinyanSchedules } from "./sampleMinyanSchedules"
+import { formatMinyanSchedule, formatMinyanTime } from "./MinyanSchedule"
 import ShulManagementPage from "./ShulManagement"
 import useDafYomi from "./useDafYomi"
 import useShabbos from "./useShabbos"
-import { CANDLE_LIGHTING_MINUTES, SHABBOS_PERIODS, getPublishedShabbosRows } from "./shabbos"
-import { catskillsShuls, type SourcedShul } from "./ShulListings"
+import {
+  CANDLE_LIGHTING_MINUTES,
+  SHABBOS_PERIODS,
+  getPublishedShabbosRows,
+} from "./shabbos"
+import {
+  catskillsShuls,
+  withSampleShulListings,
+  type SourcedShul,
+} from "./ShulListings"
 import ListingMedia from "./ListingMedia"
 import AdminWorkspace from "./AdminWorkspace"
 import PasswordReset from "./PasswordReset"
 import LegacyImport from "./LegacyImport"
 import { supabase } from "./lib/supabase"
-import { applicationUser, backendError, rpc, saveRemoteListing, updateProfile } from "./lib/backend"
+import {
+  applicationUser,
+  backendError,
+  rpc,
+  saveRemoteListing,
+  adminSaveRemoteListing,
+  type AdminSaveOptions,
+  updateProfile,
+} from "./lib/backend"
 import { createProfileSessionController } from "./authProfile"
 import {
   initialAuthCallback,
@@ -49,12 +79,38 @@ function isShulsDirectoryRoute() {
   return /^\/shuls\/?$/.test(window.location.pathname)
 }
 
-function readAppRoute(): { page: Page; selectedId?: string } {
+function readAppRoute(): {
+  page: Page
+  selectedId?: string
+} {
   const path = window.location.pathname
   const review = path.match(/^\/admin\/review\/([^/]+)\/?$/)
   if (review) return { page: "admin-review", selectedId: review[1] }
-  if (path === "/admin" || path === "/admin/") return { page: "admin" }
-  if (/^\/auth\/reset-password\/?$/.test(path)) return { page: "reset-password" }
+  if (/^\/admin\/content\/?$/.test(path)) return { page: "admin-content" }
+  const editor = path.match(/^\/listings\/(mikvah|shul)\/([^/]+)\/edit\/?$/)
+  if (editor) {
+    try {
+      return {
+        page: editor[1] === "mikvah" ? "mikvah-form" : "shul-form",
+        selectedId:
+          editor[2] === "new" ? undefined : decodeURIComponent(editor[2]),
+      }
+    } catch {
+      return { page: "home" }
+    }
+  }
+  if (path === "/add-listing") return { page: "add-listing" }
+  if (path === "/account") return { page: "account" }
+  if (path === "/admin" || path === "/admin/")
+    return {
+      page: "admin",
+      selectedId:
+        new URLSearchParams(window.location.search).get("tab") === "all"
+          ? "all"
+          : undefined,
+    }
+  if (/^\/auth\/reset-password\/?$/.test(path))
+    return { page: "reset-password" }
   if (/^\/auth\/confirm\/?$/.test(path))
     return { page: initialAuthCallback?.recovery ? "reset-password" : "verify" }
   if (path === "/verify") return { page: "verify" }
@@ -65,7 +121,16 @@ function readAppRoute(): { page: Page; selectedId?: string } {
   if (/^\/shabbos\/?$/.test(path)) return { page: "shabbos" }
   if (path === "/mikvahs") return { page: "mikvah-directory" }
   const detail = path.match(/^\/(mikvahs|shuls)\/([^/]+)\/?$/)
-  if (detail) { try { return { page: detail[1] === "mikvahs" ? "mikvah-detail" : "shul", selectedId: decodeURIComponent(detail[2]) } } catch { return { page: "home" } } }
+  if (detail) {
+    try {
+      return {
+        page: detail[1] === "mikvahs" ? "mikvah-detail" : "shul",
+        selectedId: decodeURIComponent(detail[2]),
+      }
+    } catch {
+      return { page: "home" }
+    }
+  }
   if (isShulsDirectoryRoute()) return { page: "shuls" }
   const shulId = readShulManagementRoute()
   if (shulId) return { page: "manage-shul", selectedId: shulId }
@@ -312,117 +377,6 @@ const openDirections = (address: string) => {
   )
 }
 
-const schedules: Record<string, Array<{
-  time: string
-  shul: string
-  address: string
-  distance: string
-  walk: string
-  status?: string
-}>> = {
-  Shacharis: [
-    {
-      time: "6:15 AM",
-      shul: "Bais Medrash",
-      address: "123 Maple Avenue, Catskills, NY",
-      distance: "0.4 mi",
-      walk: "8 min",
-      status: "Next Minyan",
-    },
-    {
-      time: "6:45 AM",
-      shul: "Ahavas Torah",
-      address: "456 Cedar Street, Catskills, NY",
-      distance: "0.6 mi",
-      walk: "12 min",
-      status: "Starting Soon",
-    },
-    {
-      time: "7:00 AM",
-      shul: "Bais Medrash",
-      address: "123 Maple Avenue, Catskills, NY",
-      distance: "0.4 mi",
-      walk: "8 min",
-    },
-    {
-      time: "7:30 AM",
-      shul: "Kehillas Beis El",
-      address: "82 Orchard Lane, Catskills, NY",
-      distance: "0.9 mi",
-      walk: "18 min",
-    },
-    {
-      time: "8:00 AM",
-      shul: "Ohel Moshe",
-      address: "210 Willow Court, Catskills, NY",
-      distance: "1.1 mi",
-      walk: "21 min",
-    },
-  ],
-  Mincha: [
-    {
-      time: "1:35 PM",
-      shul: "Bais Medrash",
-      address: "123 Maple Avenue, Catskills, NY",
-      distance: "0.4 mi",
-      walk: "8 min",
-      status: "Next Minyan",
-    },
-    {
-      time: "5:40 PM",
-      shul: "Ahavas Torah",
-      address: "456 Cedar Street, Catskills, NY",
-      distance: "0.6 mi",
-      walk: "12 min",
-    },
-    {
-      time: "5:45 PM",
-      shul: "Kehillas Beis El",
-      address: "82 Orchard Lane, Catskills, NY",
-      distance: "0.9 mi",
-      walk: "18 min",
-    },
-    {
-      time: "6:00 PM",
-      shul: "Ohel Moshe",
-      address: "210 Willow Court, Catskills, NY",
-      distance: "1.1 mi",
-      walk: "21 min",
-    },
-  ],
-  Maariv: [
-    {
-      time: "7:55 PM",
-      shul: "Ahavas Torah",
-      address: "456 Cedar Street, Catskills, NY",
-      distance: "0.6 mi",
-      walk: "12 min",
-      status: "Next Minyan",
-    },
-    {
-      time: "8:15 PM",
-      shul: "Kehillas Beis El",
-      address: "82 Orchard Lane, Catskills, NY",
-      distance: "0.9 mi",
-      walk: "18 min",
-    },
-    {
-      time: "8:30 PM",
-      shul: "Bais Medrash",
-      address: "123 Maple Avenue, Catskills, NY",
-      distance: "0.4 mi",
-      walk: "8 min",
-    },
-    {
-      time: "9:30 PM",
-      shul: "Ohel Moshe",
-      address: "210 Willow Court, Catskills, NY",
-      distance: "1.1 mi",
-      walk: "21 min",
-    },
-  ],
-}
-
 function Header({
   page,
   mikvahTone,
@@ -561,8 +515,36 @@ function Header({
                       setMenuOpen(false)
                     }}
                   >
-                    {user.role === "admin" ? "Admin Review" : "Dashboard"}
+                    {user.role === "admin" ? "Admin Workspace" : "Dashboard"}
                   </button>
+                  {user.role === "admin" && (
+                    <>
+                      <button
+                        onClick={() => {
+                          navigate("admin-content")
+                          setMenuOpen(false)
+                        }}
+                      >
+                        Edit Website Content
+                      </button>
+                      <button
+                        onClick={() => {
+                          navigate("add-listing")
+                          setMenuOpen(false)
+                        }}
+                      >
+                        + Add Listing
+                      </button>
+                      <button
+                        onClick={() => {
+                          navigate("account")
+                          setMenuOpen(false)
+                        }}
+                      >
+                        Account Settings
+                      </button>
+                    </>
+                  )}
                   {user.role !== "admin" && (
                     <>
                       <button
@@ -721,7 +703,15 @@ function ScheduleRow({
   selected = false,
   onSelect,
 }: {
-  item: typeof schedules.Shacharis[0]
+  item: {
+    time: string
+    shul: string
+    listingId: string
+    address: string
+    distance: string
+    walk?: string
+    status?: string
+  }
   onShul: () => void
   selected?: boolean
   onSelect?: () => void
@@ -759,10 +749,12 @@ function ScheduleRow({
           <Icon name="pin" size={16} />
           {item.distance}
         </span>
-        <span>
-          <Icon name="clock" size={16} />
-          {item.walk} walk
-        </span>
+        {item.walk && (
+          <span>
+            <Icon name="clock" size={16} />
+            {item.walk} walk
+          </span>
+        )}
       </div>
       <div className="schedule-row__status">
         {item.status && (
@@ -803,11 +795,18 @@ function Footer({
   mikvahTone: boolean
   navigate: (page: Page, anchor?: string) => void
 }) {
+  const site = useSiteContent()
   return (
     <footer className={`footer${mikvahTone ? " footer--mikvah" : ""}`}>
       <div className="container footer__top">
-        <h2 lang="he" dir="rtl">
-          לע״נ ישראל דוב בן יצחק ז״ל
+        <h2
+          className="editable-copy"
+          lang={
+            /[\u0590-\u05ff]/.test(site.footerDedication) ? "he" : undefined
+          }
+          dir="auto"
+        >
+          {site.footerDedication}
         </h2>
       </div>
       <div className="container footer__grid">
@@ -822,10 +821,8 @@ function Footer({
             Helping Catskills neighbors find prayer, community, and a place to
             gather.
           </p>
-          <small>
-            {mikvahTone
-              ? "Hours and visiting requirements may change. Please confirm details with the Mikvah directly."
-              : "Please confirm prayer times and any schedule changes with the shul directly."}
+          <small className="editable-copy">
+            {mikvahTone ? site.mikvahDisclaimer : site.shulDisclaimer}
           </small>
         </div>
         <div>
@@ -853,9 +850,7 @@ function Footer({
       </div>
       <div className="container footer__contact">
         <p>For More Info Please Email</p>
-        <a href="mailto:eweiss@portairexpress.com">
-          eweiss@portairexpress.com
-        </a>
+        <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a>
       </div>
       <div className="container footer__bottom">
         <span>© Catskills Eruv</span>
@@ -894,6 +889,7 @@ function SourcedShulCard({
           · cropped
         </p>
         <Heading level={3}>{shul.name}</Heading>
+        <ListingEditActions id={`real:${shul.id}`} type="Shul" compact />
         <p>{shul.address}</p>
         <div className="shul-card__next">
           <small>VISITING INFORMATION</small>
@@ -925,7 +921,9 @@ function HomePage({
   listings,
   schedulesLoading,
   schedulesError,
+  includeSamples,
 }: {
+  includeSamples: boolean
   prayer: Prayer
   setPrayer: (value: Prayer) => void
   location: string
@@ -936,9 +934,57 @@ function HomePage({
   schedulesLoading: boolean
   schedulesError: boolean
 }) {
+  const site = useSiteContent()
   const dafYomi = useDafYomi()
   const shabbos = useShabbos()
-  const featuredShabbos = !schedulesLoading && !schedulesError ? getPublishedShabbosRows(listings)[0] : undefined
+  const publicShuls = withSampleShulListings(listings, includeSamples)
+  const schedules = Object.fromEntries(
+    ["Shacharis", "Mincha", "Maariv"].map((prayer) => [
+      prayer,
+      publicShuls
+        .filter(
+          (item) =>
+            item.type === "Shul" &&
+            item.status === "Published" &&
+            item.visibility !== "archived",
+        )
+        .flatMap((item) =>
+          [
+            {
+              address: [item.address, item.city, item.state, item.zip]
+                .filter(Boolean)
+                .join(", "),
+              schedules: item.primarySchedules || [],
+            },
+            ...(item.locations || []).map((location) => ({
+              address: location.address,
+              schedules: location.schedules || [],
+            })),
+          ].flatMap((location) =>
+            location.schedules
+              .filter(
+                (schedule) =>
+                  schedule.scheduleType === "weekly" &&
+                  schedule.prayerType === prayer,
+              )
+              .map((schedule) => ({
+                time:
+                  schedule.timeType === "fixed"
+                    ? formatMinyanTime(schedule.startTime)
+                    : schedule.timeDescription,
+                shul: item.name,
+                listingId: item.id,
+                address: location.address,
+                distance: item.city,
+                status: schedule.notes?.includes("Sample schedule")
+                  ? "Sample"
+                  : "Published",
+              })),
+          ),
+        ),
+    ]),
+  )
+  const featuredShabbos = getPublishedShabbosRows(publicShuls)[0]
   const activePrayer = schedules[prayer] ? prayer : "Shacharis"
   const approvedShuls = listings.filter(
     (item) => item.type === "Shul" && item.status === "Published",
@@ -960,16 +1006,11 @@ function HomePage({
       <section className="hero">
         <div className="container hero__inner">
           <div className="hero__copy">
-            <p className="eyebrow">CATSKILLS ERUV · CATSKILLS, NY</p>
-            <Heading level={1}>
-              Find a Minyan
-              <br />
-              Near You
-            </Heading>
-            <p>
-              Find nearby minyanim, discover local shuls, and view prayer
-              schedules throughout the Catskills.
-            </p>
+            <p className="eyebrow">{site.homeHeroEyebrow}</p>
+            <h1 className="heading heading--1 editable-copy">
+              {site.homeHeroTitle}
+            </h1>
+            <p className="editable-copy">{site.homeHeroSubtitle}</p>
           </div>
           <CommunityDate />
           <div className="hero__search">
@@ -1012,17 +1053,22 @@ function HomePage({
         <div className="container">
           <SectionHeader
             eyebrow="UPCOMING NEAR YOU"
-            title={`Today's ${activePrayer} Minyanim`}
-            description={`${location || "Catskills, NY"} · Today · Within 2 miles · ${schedules[activePrayer].length} results`}
+            title={`${activePrayer} Minyanim`}
+            description={`Catskills, NY · ${schedules[activePrayer].length} recurring services · Confirm before visiting`}
             action={`View All ${activePrayer} Minyanim`}
             onAction={() => navigate("find")}
           />
           <div className="schedule-list">
+            {!schedules[activePrayer].length && (
+              <p>
+                No recurring services are currently published for this prayer.
+              </p>
+            )}
             {schedules[activePrayer].slice(0, 5).map((item) => (
               <ScheduleRow
                 item={item}
                 key={`${item.shul}-${item.time}`}
-                onShul={() => navigate("shul")}
+                onShul={() => navigate("shul", item.listingId)}
               />
             ))}
           </div>
@@ -1030,7 +1076,10 @@ function HomePage({
             <Button variant="secondary" onClick={() => navigate("find")}>
               View All Minyanim <Icon name="arrow" />
             </Button>
-            <small>Times shown are sample application data.</small>
+            <small>
+              Please confirm current times with the shul. Schedules marked
+              Sample are illustrative.
+            </small>
           </div>
         </div>
       </section>
@@ -1058,9 +1107,13 @@ function HomePage({
               </span>
             </div>
             <small className="data-note">
-              Central Catskills · {CANDLE_LIGHTING_MINUTES} minutes before sunset.
-              Calculated with{" "}
-              <a href="https://www.hebcal.com/" target="_blank" rel="noreferrer">
+              Central Catskills · {CANDLE_LIGHTING_MINUTES} minutes before
+              sunset. Calculated with{" "}
+              <a
+                href="https://www.hebcal.com/"
+                target="_blank"
+                rel="noreferrer"
+              >
                 Hebcal
               </a>
               . Confirm local customs with your shul.
@@ -1068,7 +1121,13 @@ function HomePage({
           </div>
           <div className="shabbos-schedule">
             <div className="shabbos-schedule__head">
-              <span>PARTICIPATING SHUL</span>
+              <span>
+                {featuredShabbos?.services.some((service) =>
+                  service.notes.includes("Sample schedule"),
+                )
+                  ? "SAMPLE SCHEDULE · CONFIRM WITH SHUL"
+                  : "PARTICIPATING SHUL"}
+              </span>
               <strong>{featuredShabbos?.name || "Community schedules"}</strong>
             </div>
             {featuredShabbos ? (
@@ -1119,14 +1178,32 @@ function HomePage({
             onAction={() => navigate("shuls")}
           />
           <div className="shul-grid">
-            {catskillsShuls.map((shul) => (
-              <SourcedShulCard key={shul.id} shul={shul} navigate={navigate} />
-            ))}
+            {catskillsShuls
+              .filter((shul) =>
+                publicShuls.some((item) => item.id === `real:${shul.id}`),
+              )
+              .map((shul) => (
+                <SourcedShulCard
+                  key={shul.id}
+                  shul={shul}
+                  navigate={navigate}
+                />
+              ))}
             {approvedShuls.map((shul) => (
               <article className="shul-card" key={shul.id}>
-                <ListingMedia name={shul.name} kind="Shul" address={[shul.address, shul.city, shul.state, shul.zip].filter(Boolean).join(", ")} mapLocation={shul.mapLocation} photoPath={shul.coverPhotoPath} />
+                <ListingMedia
+                  name={shul.name}
+                  kind="Shul"
+                  address={[shul.address, shul.city, shul.state, shul.zip]
+                    .filter(Boolean)
+                    .join(", ")}
+                  mapLocation={shul.mapLocation}
+                  photoPath={shul.coverPhotoPath}
+                />
                 <div className="shul-card__body">
                   <Heading level={3}>{shul.name}</Heading>
+                  <ListingEditActions id={shul.id} type="Shul" compact />
+
                   <p>
                     {shul.address}, {shul.city}, {shul.state} {shul.zip}
                   </p>
@@ -1258,15 +1335,10 @@ function HomePage({
       <section className="community" id="about">
         <div className="container community__inner">
           <p className="eyebrow eyebrow--gold">ROOTED IN THE CATSKILLS</p>
-          <Heading>
-            One Kehillah.
-            <br />
-            Many Minyanim.
-          </Heading>
-          <p>
-            Catskills Eruv helps neighbors discover nearby prayer opportunities
-            and participating shuls—clearly, reliably, and without distraction.
-          </p>
+          <h2 className="heading heading--2 editable-copy">
+            {site.aboutTitle}
+          </h2>
+          <p className="editable-copy">{site.aboutBody}</p>
           <div className="community__principles">
             <span>Local shuls</span>
             <span>Reliable schedules</span>
@@ -1279,51 +1351,105 @@ function HomePage({
   )
 }
 
-function FindPage({ listings, navigate, initialOrigin }: { initialOrigin?: [number, number] | null; listings: Listing[]; navigate: (page: Page, anchor?: string) => void }) {
+function FindPage({
+  listings,
+  navigate,
+  initialOrigin,
+  includeSamples,
+}: {
+  includeSamples: boolean
+  initialOrigin?: [number, number] | null
+  listings: Listing[]
+  navigate: (page: Page, anchor?: string) => void
+}) {
   const [prayerFilter, setPrayerFilter] = useState("")
-  const places = useMemo(() => shulPlaces(listings), [listings])
-  return <main className="find-map-page"><div className="container">
-    <p className="eyebrow">PRAYER DISCOVERY</p><h1>Find a Minyan</h1>
-    <p>Explore shuls and published prayer schedules. Confirm service times with the shul before visiting.</p>
-    <DirectoryExplorer findMode places={places} initialOrigin={initialOrigin} prayer={prayerFilter} onOpen={place => navigate(place.route, place.listingId)} prayerControls={<div className="prayer-tabs" role="group" aria-label="Filter published schedules">
-      {["", "Shacharis", "Mincha", "Maariv", "Shabbos", "Daf Yomi"].map(prayer => <button key={prayer} aria-pressed={prayerFilter === prayer} className={prayerFilter === prayer ? "is-active" : ""} onClick={() => setPrayerFilter(prayer)}>{prayer || "All shuls"}</button>)}
-    </div>} />
-  </div></main>
+  const places = useMemo(
+    () => shulPlaces(listings, includeSamples),
+    [listings, includeSamples],
+  )
+  return (
+    <main className="find-map-page">
+      <div className="container">
+        <p className="eyebrow">PRAYER DISCOVERY</p>
+        <h1>Find a Minyan</h1>
+        <p>
+          Explore shuls and published prayer schedules. Confirm service times
+          with the shul before visiting.
+        </p>
+        <DirectoryExplorer
+          findMode
+          places={places}
+          initialOrigin={initialOrigin}
+          prayer={prayerFilter}
+          onOpen={(place) => navigate(place.route, place.listingId)}
+          prayerControls={
+            <div
+              className="prayer-tabs"
+              role="group"
+              aria-label="Filter published schedules"
+            >
+              {["", "Shacharis", "Mincha", "Maariv", "Shabbos", "Daf Yomi"].map(
+                (prayer) => (
+                  <button
+                    key={prayer}
+                    aria-pressed={prayerFilter === prayer}
+                    className={prayerFilter === prayer ? "is-active" : ""}
+                    onClick={() => setPrayerFilter(prayer)}
+                  >
+                    {prayer || "All shuls"}
+                  </button>
+                ),
+              )}
+            </div>
+          }
+        />
+      </div>
+    </main>
+  )
 }
 
 function ShulsPage({
   listings,
   navigate,
+  includeSamples,
 }: {
+  includeSamples: boolean
   listings: Listing[]
   navigate: (page: Page, anchor?: string) => void
 }) {
-  const places = useMemo(() => shulPlaces(listings), [listings])
+  const places = useMemo(
+    () => shulPlaces(listings, includeSamples),
+    [listings, includeSamples],
+  )
   return (
     <main className="shuls-directory">
       <section className="shuls-directory__hero">
         <div className="container shuls-directory__intro">
           <div>
-            <h1>Find a shul in the Catskills.</h1>
-            <p>Explore the map, find prayer schedules, and plan your visit.</p>
+            <div className="shuls-directory__title">
+              <h1>Our Shuls</h1>
+              <span lang="he" dir="rtl">
+                בתי כנסת
+              </span>
+            </div>
+            <p>Browse minyan schedules, get directions, and plan your visit.</p>
           </div>
-          <Button onClick={() => navigate("shul-form")}>
-            Register a Shul <Icon name="arrow" size={16} />
+          <Button
+            variant="secondary"
+            icon="plus"
+            onClick={() => navigate("shul-form")}
+          >
+            Register a Shul
           </Button>
         </div>
       </section>
-      <section className="shuls-directory__content" aria-labelledby="shuls-directory-heading">
-        <div className="container">
-          <div className="shuls-directory__heading">
-            <h2 id="shuls-directory-heading">Our Shuls</h2>
-          </div>
-          <DirectoryExplorer
-            places={places}
-            onOpen={place => navigate(place.route, place.listingId)}
-            shulsMode
-          />
-        </div>
-      </section>
+      <div className="container shuls-directory__content">
+        <DirectoryExplorer
+          places={places}
+          onOpen={(place) => navigate(place.route, place.listingId)}
+          shulsMode
+        />
+      </div>
     </main>
   )
 }
@@ -1332,14 +1458,14 @@ function ShulPage({
   navigate,
   listing,
   realShul,
-  sampleShul = shuls[0],
+  sampleShul,
 }: {
   navigate: (page: Page, anchor?: string) => void
   listing?: Listing
   realShul?: SourcedShul
   sampleShul?: typeof shuls[number]
 }) {
-  if (realShul) {
+  if (realShul && !listing) {
     return (
       <main>
         <section className="detail-hero">
@@ -1350,6 +1476,7 @@ function ShulPage({
             <div className="detail-hero__main">
               <div>
                 <Heading level={1}>{realShul.name}</Heading>
+                <ListingEditActions id={`real:${realShul.id}`} type="Shul" />
                 <p className="detail-address">
                   <Icon name="pin" />
                   {realShul.address}
@@ -1364,7 +1491,15 @@ function ShulPage({
             </div>
           </div>
         </section>
-        <div className="container"><DirectoryExplorer compact places={shulPlaces([]).filter(place => place.listingId === `real:${realShul.id}`)} onOpen={() => {}} /></div>
+        <div className="container">
+          <DirectoryExplorer
+            compact
+            places={shulPlaces([]).filter(
+              (place) => place.listingId === `real:${realShul.id}`,
+            )}
+            onOpen={() => {}}
+          />
+        </div>
         <section className="section sourced-shul-detail">
           <div className="container sourced-shul-detail__grid">
             <div>
@@ -1390,6 +1525,39 @@ function ShulPage({
               </p>
             </div>
             <div className="sourced-shul-detail__information">
+              <section
+                className="sample-minyan-section"
+                aria-label="Sample Minyan Schedule"
+              >
+                <span className="sample-schedule-badge">
+                  Sample · Confirm with shul
+                </span>
+                <Heading level={2}>
+                  Sample Minyan Schedule (Confirm with Shul)
+                </Heading>
+                <p>
+                  Illustrative times only; these are not supplied by the shul or
+                  calculated for this week.
+                </p>
+                {["weekly", "shabbos"].map((type) => (
+                  <div key={type}>
+                    <h3>
+                      {type === "weekly"
+                        ? "Weekday services & learning"
+                        : "Shabbos services"}
+                    </h3>
+                    <ul>
+                      {realShul.sampleSchedules
+                        .filter((schedule) => schedule.scheduleType === type)
+                        .map((schedule) => (
+                          <li key={schedule.id}>
+                            {formatMinyanSchedule(schedule)}
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
+                ))}
+              </section>
               <Heading level={2}>Plan your visit</Heading>
               <p>
                 Prayer schedules and availability can change. Please confirm
@@ -1432,6 +1600,7 @@ function ShulPage({
               <div>
                 <p className="eyebrow">APPROVED COMMUNITY SHUL</p>
                 <Heading level={1}>{listing.name}</Heading>
+                <ListingEditActions id={listing.id} type="Shul" />
                 <p className="detail-address">
                   <Icon name="pin" />
                   {listing.address}, {listing.city}, {listing.state}{" "}
@@ -1463,8 +1632,31 @@ function ShulPage({
             </div>
           </div>
         </section>
-        {listing.coverPhotoPath && <div className="container listing-detail-cover"><ListingMedia name={listing.name} kind="Shul" address={[listing.address, listing.city, listing.state, listing.zip].filter(Boolean).join(", ")} mapLocation={listing.mapLocation} photoPath={listing.coverPhotoPath} /></div>}
-        <div className="container"><DirectoryExplorer compact places={listingPlaces([listing])} onOpen={place => navigate(place.route, place.listingId)} /></div>
+        {listing.coverPhotoPath && (
+          <div className="container listing-detail-cover">
+            <ListingMedia
+              name={listing.name}
+              kind="Shul"
+              address={[
+                listing.address,
+                listing.city,
+                listing.state,
+                listing.zip,
+              ]
+                .filter(Boolean)
+                .join(", ")}
+              mapLocation={listing.mapLocation}
+              photoPath={listing.coverPhotoPath}
+            />
+          </div>
+        )}
+        <div className="container">
+          <DirectoryExplorer
+            compact
+            places={listingPlaces([listing])}
+            onOpen={(place) => navigate(place.route, place.listingId)}
+          />
+        </div>
         <section className="section detail-content">
           <div className="container detail-grid">
             <div>
@@ -1578,11 +1770,26 @@ function ShulPage({
       </main>
     )
   }
-  const today = ["Shacharis", "Mincha", "Maariv"].flatMap((prayer) =>
-    schedules[prayer]
-      .filter((item) => item.shul === sampleShul.name)
-      .map((item) => ({ ...item, prayer })),
-  )
+  if (!sampleShul)
+    return (
+      <main className="portal-page">
+        <h1>Shul unavailable</h1>
+        <p>This shul is not currently published.</p>
+        <Button onClick={() => navigate("shuls")}>Back to shuls</Button>
+      </main>
+    )
+  const today = createSampleMinyanSchedules(sampleShul.name)
+    .filter(
+      (schedule) =>
+        schedule.scheduleType === "weekly" && schedule.timeType === "fixed",
+    )
+    .map((schedule) => ({
+      time: formatMinyanTime(schedule.startTime),
+      prayer:
+        schedule.prayerType === "Other"
+          ? schedule.customPrayerName
+          : schedule.prayerType,
+    }))
   const [samplePrayer, sampleTime] = sampleShul.next.split(" · ")
   return (
     <main>
@@ -1593,7 +1800,7 @@ function ShulPage({
           </button>
           <div className="detail-hero__main">
             <div>
-              <p className="eyebrow">PARTICIPATING SHUL</p>
+              <p className="eyebrow">SAMPLE SHUL PROFILE</p>
               <Heading level={1}>{sampleShul.name}</Heading>
               <p className="detail-address">
                 <Icon name="pin" />
@@ -1621,7 +1828,7 @@ function ShulPage({
           <div>
             <SectionHeader
               eyebrow="WEEKDAY SCHEDULE"
-              title="Today's Minyanim"
+              title="Weekday Minyanim & Learning"
               description="Sample times · Please confirm with the shul."
             />
             <div className="timeline">
@@ -1641,21 +1848,21 @@ function ShulPage({
             <div className="detail-block">
               <Heading level={2}>Shabbos Schedule</Heading>
               <p>
-                Shul-specific times for this week. All values below are sample
-                application data.
+                Illustrative recurring times, not a schedule for this week.
+                Confirm all services with the shul before visiting.
               </p>
               <div className="simple-schedule">
                 <span>
-                  Friday Mincha <strong>[sample time]</strong>
+                  Friday Mincha <strong>6:45 PM</strong>
                 </span>
                 <span>
-                  Shabbos Shacharis <strong>[sample time]</strong>
+                  Shabbos Shacharis <strong>8:30 AM</strong>
                 </span>
                 <span>
-                  Shabbos Mincha <strong>[sample time]</strong>
+                  Shabbos Mincha <strong>6:15 PM</strong>
                 </span>
                 <span>
-                  Maariv <strong>[sample time]</strong>
+                  Maariv <strong>8:20 PM</strong>
                 </span>
               </div>
               <TextLink onClick={() => navigate("shabbos")}>
@@ -1702,15 +1909,20 @@ function ShabbosPage({
   loading,
   error,
   onRetry,
+  includeSamples,
 }: {
+  includeSamples: boolean
   navigate: (page: Page, anchor?: string) => void
   listings: Listing[]
   loading: boolean
   error: boolean
   onRetry: () => void
 }) {
+  const site = useSiteContent()
   const calendar = useShabbos()
-  const rows = getPublishedShabbosRows(listings)
+  const rows = getPublishedShabbosRows(
+    withSampleShulListings(listings, includeSamples),
+  )
   return (
     <main className="shabbos-page">
       <section className="shabbos-hero">
@@ -1778,9 +1990,21 @@ function ShabbosPage({
           <SectionHeader
             eyebrow="NEIGHBORHOOD SCHEDULES"
             title="Participating Shuls"
-            description="Recurring schedules supplied by shul contributors and approved for publication. All service times are local to the shul; confirm holiday changes directly."
+            description="Published recurring services and clearly labeled sample schedules. Sample times are illustrative and are not calculated for this week. Confirm all service times, seasonal changes, and local customs directly with the shul."
           />
-          {loading || error || !rows.length ? (
+          {(loading || error) && (
+            <p className="data-note" role="status">
+              {loading
+                ? "Checking for published community schedules. Sample schedules remain available below."
+                : "Published schedules could not be refreshed. Sample schedules remain available; confirm directly with the shul."}
+              {error && (
+                <button className="text-link" onClick={onRetry}>
+                  Retry schedules
+                </button>
+              )}
+            </p>
+          )}
+          {!rows.length ? (
             <div className="shabbos-empty">
               <Heading level={3}>
                 {loading
@@ -1840,6 +2064,13 @@ function ShabbosPage({
                     <div className="shabbos-table__row" role="row" key={row.id}>
                       <span role="cell">
                         <strong>{row.name}</strong>
+                        {row.services.some((service) =>
+                          service.notes.includes("Sample schedule"),
+                        ) && (
+                          <span className="sample-schedule-badge">
+                            Sample · Confirm with shul
+                          </span>
+                        )}
                         <small>{row.address}</small>
                       </span>
                       {SHABBOS_PERIODS.map((period) => {
@@ -1852,7 +2083,9 @@ function ShabbosPage({
                             className="shabbos-table__services"
                             key={period}
                           >
-                            <span className="shabbos-period-label">{period}</span>
+                            <span className="shabbos-period-label">
+                              {period}
+                            </span>
                             {services.length ? (
                               services.map((service) => (
                                 <span
@@ -1875,6 +2108,11 @@ function ShabbosPage({
                         )
                       })}
                       <span role="cell">
+                        <ListingEditActions
+                          id={row.listingId}
+                          type="Shul"
+                          compact
+                        />
                         <Button
                           variant="secondary"
                           onClick={() => navigate("shul", row.listingId)}
@@ -1891,14 +2129,7 @@ function ShabbosPage({
           <div className="shabbos-reminder">
             <div>
               <Heading level={3}>A note about local times</Heading>
-              <p>
-                Candle lighting is calculated for the site’s central Catskills
-                reference (41.65° N, 74.65° W), {CANDLE_LIGHTING_MINUTES}{" "}
-                minutes before sunset. Times vary by town and local custom.
-                Confirm with your shul before relying on this regional
-                reference. Service schedules are recurring; contact the
-                congregation about holiday or seasonal changes.
-              </p>
+              <p className="editable-copy">{site.shabbosNotice}</p>
             </div>
             <Button variant="secondary" onClick={() => navigate("shul-form")}>
               Contribute a Schedule
@@ -1952,15 +2183,15 @@ function LocationModal({
 
 export default function App() {
   const [initialRoute] = useState(readAppRoute)
-  const [page, setPage] = useState<Page>(() =>
-    initialRoute.page,
-  )
+  const [page, setPage] = useState<Page>(() => initialRoute.page)
   const [prayer, setPrayer] = useState<Prayer>("Shacharis")
   const [location, setLocation] = useState("Catskills, NY")
   const [mapOrigin, setMapOrigin] = useState<[number, number] | null>(null)
   const [locationFeedback, setLocationFeedback] = useState("")
   const [locationModal, setLocationModal] = useState(false)
-  const [intent, setIntent] = useState<string | undefined>(initialAuthCallback?.intent)
+  const [intent, setIntent] = useState<string | undefined>(
+    initialAuthCallback?.intent,
+  )
   const [verificationEmail, setVerificationEmail] = useState("")
   const [callbackState, setCallbackState] = useState<CallbackState>({
     status: initialAuthCallback?.isCallback ? "verifying" : "idle",
@@ -1972,13 +2203,34 @@ export default function App() {
   )
   const [mikvahQuery, setMikvahQuery] = useState("")
   const [user, setUserState] = useState<User | null>(null)
-  const authController = useRef<ReturnType<typeof createProfileSessionController> | null>(null)
+  const authController =
+    useRef<ReturnType<typeof createProfileSessionController> | null>(null)
   const [listingsIdentity, setListingsIdentity] = useState<string | null>(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [dataLoading, setDataLoading] = useState(false)
   const [recoveryAllowed, setRecoveryAllowed] = useState(false)
   const [backendNotice, setBackendNotice] = useState("")
-  const [publicListings, setPublicListings] = useState<Listing[]>(catskillsMikvahListings)
+  const [siteContent, setSiteContent] = useState(defaultSiteContent)
+  const [contentLoading, setContentLoading] = useState(true)
+  const [contentError, setContentError] = useState("")
+  const loadSiteContent = async () => {
+    setContentLoading(true)
+    try {
+      setSiteContent(resolveSiteContent(await rpc("get_site_content")))
+      setContentError("")
+    } catch (error) {
+      setContentError(backendError(error))
+    } finally {
+      setContentLoading(false)
+    }
+  }
+  useEffect(() => {
+    void loadSiteContent()
+  }, [])
+  const [directoryLoaded, setDirectoryLoaded] = useState(false)
+  const [publicListings, setPublicListings] = useState<Listing[]>(
+    catskillsMikvahListings,
+  )
   const [listings, setListings] = useState<Listing[]>([])
   const listingsRef = useRef(listings)
   const requestSequence = useRef(0)
@@ -1993,7 +2245,7 @@ export default function App() {
   useEffect(() => {
     const controller = createProfileSessionController({
       load: applicationUser,
-      onChange: state => {
+      onChange: (state) => {
         userRef.current = state.user
         setUserState(state.user)
         setAuthLoading(state.loading)
@@ -2010,16 +2262,26 @@ export default function App() {
       },
     })
     authController.current = controller
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, next) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, next) => {
       controller.receive(next?.user || null)
       if (event === "SIGNED_OUT" || !next) setRecoveryAllowed(false)
       if (event === "PASSWORD_RECOVERY" && next) {
         setRecoveryAllowed(true)
         setPage("reset-password")
-        window.history.replaceState({ page: "reset-password" }, "", "/auth/reset-password")
+        window.history.replaceState(
+          { page: "reset-password" },
+          "",
+          "/auth/reset-password",
+        )
       }
     })
-    return () => { subscription.unsubscribe(); controller.stop(); authController.current = null }
+    return () => {
+      subscription.unsubscribe()
+      controller.stop()
+      authController.current = null
+    }
   }, [])
   useEffect(() => {
     const callback = initialAuthCallback
@@ -2027,16 +2289,22 @@ export default function App() {
     let active = true
     // StrictMode remounts effects; a one-use token must only be exchanged once.
     callbackTask.current ??= verifyAuthCallback(callback, supabase.auth)
-    void callbackTask.current.then(result => {
+    void callbackTask.current.then((result) => {
       if (!active || callbackAbandoned.current) return
       setCallbackState(result)
       if (callback.recovery) {
         setRecoveryAllowed(result.status === "verified")
         setPage("reset-password")
-        window.history.replaceState({ page: "reset-password" }, "", "/auth/reset-password")
+        window.history.replaceState(
+          { page: "reset-password" },
+          "",
+          "/auth/reset-password",
+        )
       }
     })
-    return () => { active = false }
+    return () => {
+      active = false
+    }
   }, [])
   const refreshData = async () => {
     const actor = userRef.current
@@ -2045,20 +2313,44 @@ export default function App() {
     try {
       const [published, own] = await Promise.all([
         rpc<Listing[]>("directory_listings"),
-        actor ? rpc<Listing[]>(actor.role === "admin" ? "admin_listings" : "my_listings") : Promise.resolve([]),
+        actor
+          ? rpc<Listing[]>(
+              actor.role === "admin" ? "admin_listings" : "my_listings",
+            )
+          : Promise.resolve([]),
       ])
       // Ignore a response belonging to an account that signed out/switched.
-      if (userRef.current?.id !== actor?.id || userRef.current?.role !== actor?.role || sequence !== requestSequence.current) return
-      setPublicListings(published); setListings(own); setListingsIdentity(actor ? `${actor.id}:${actor.role}` : null); setBackendNotice("")
-    } catch (error) { if (sequence === requestSequence.current) setBackendNotice(backendError(error)); throw error }
-    finally { if (sequence === requestSequence.current) setDataLoading(false) }
+      if (
+        userRef.current?.id !== actor?.id ||
+        userRef.current?.role !== actor?.role ||
+        sequence !== requestSequence.current
+      )
+        return
+      setPublicListings(published)
+      setDirectoryLoaded(true)
+      setListings(own)
+      setListingsIdentity(actor ? `${actor.id}:${actor.role}` : null)
+      setBackendNotice("")
+    } catch (error) {
+      if (sequence === requestSequence.current)
+        setBackendNotice(backendError(error))
+      throw error
+    } finally {
+      if (sequence === requestSequence.current) setDataLoading(false)
+    }
   }
-  useEffect(() => { void refreshData().catch(() => {}) }, [user?.id, user?.role])
+  useEffect(() => {
+    void refreshData().catch(() => {})
+  }, [user?.id, user?.role])
 
   useEffect(() => {
     const restoreRoute = () => {
       const route = readAppRoute()
-      if (route.page !== "home") { setSelectedId(route.selectedId); setPage(route.page); return }
+      if (route.page !== "home") {
+        setSelectedId(route.selectedId)
+        setPage(route.page)
+        return
+      }
       const state = window.history.state as {
         page?: Page
         selectedId?: string
@@ -2080,7 +2372,7 @@ export default function App() {
       "shul-form",
       "manage-shul",
     ]
-    const adminPages: Page[] = ["admin", "admin-review"]
+    const adminPages: Page[] = ["admin", "admin-content", "admin-review"]
     const completingAuthentication = ["login", "signup", "verify"].includes(
       page,
     )
@@ -2124,11 +2416,13 @@ export default function App() {
     if ((target === "mikvah-form" || target === "shul-form") && !anchor)
       setSelectedId(undefined)
     if (target === "shul" && !anchor) setSelectedId(undefined)
+    if (target === "admin") setSelectedId(anchor)
     if (target === "login" || target === "signup") setIntent(anchor)
-    else if ((target === "verify" || target === "forgot") && anchor) setIntent(anchor)
+    else if ((target === "verify" || target === "forgot") && anchor)
+      setIntent(anchor)
     if (target !== page) setCallbackState({ status: "idle" })
 
-    const path = target === "shabbos" ? "/shabbos" : target === "find" ? "/find" : target === "mikvah-directory" ? "/mikvahs" : target === "mikvah-detail" && anchor ? `/mikvahs/${encodeURIComponent(anchor)}` : target === "shul" && anchor ? `/shuls/${encodeURIComponent(anchor)}` : target === "shuls" ? "/shuls" : target === "admin" ? "/admin" : target === "admin-review" && anchor ? `/admin/review/${encodeURIComponent(anchor)}` : target === "manage-shul" && anchor ? `/contributor/shuls/${encodeURIComponent(anchor)}` : target === "verify" ? "/verify" : target === "forgot" ? "/forgot" : target === "login" ? "/login" : target === "signup" ? "/signup" : target === "reset-password" ? "/auth/reset-password" : "/"
+    const path = appRoutePath(target, anchor)
     window.history.pushState({ page: target, selectedId: anchor }, "", path)
     setPage(target)
     window.scrollTo(0, 0)
@@ -2141,15 +2435,49 @@ export default function App() {
         50,
       )
   }
-  const saveListing = async (listing: Listing) => {
-    const actorId = userRef.current?.id
-    const saved = await saveRemoteListing(listing)
-    if (userRef.current?.id === actorId) setListings(current => [...current.filter(item => item.id !== saved.id), saved])
+  const adminDirectory = adminDirectoryListings(listings, publicListings)
+  const editableListing = (id?: string) =>
+    findEditableListing(user, listingsRef.current, adminDirectory, id)
+  const saveListing = async (listing: Listing, options?: AdminSaveOptions) => {
+    const actor = userRef.current
+    if (!actor) throw new Error("Please sign in before saving.")
+    const saved =
+      actor.role === "admin"
+        ? await adminSaveRemoteListing(listing, options)
+        : await saveRemoteListing(listing)
+    if (
+      userRef.current?.id === actor.id &&
+      userRef.current.role === actor.role
+    ) {
+      const next = [
+        ...listingsRef.current.filter((item) => item.id !== saved.id),
+        saved,
+      ]
+      listingsRef.current = next
+      setListings(next)
+      if (actor.role === "admin" && saved.publishedVersion) {
+        const published = saved.publishedVersion
+        setPublicListings((current) => [
+          ...current.filter(
+            (item) =>
+              item.id !== saved.id &&
+              !(
+                published.data.externalId &&
+                item.data.externalId === published.data.externalId
+              ),
+          ),
+          ...(saved.visibility === "published" ? [published] : []),
+        ])
+      }
+    }
     return saved
   }
-  const updateOwnedShul = async (shulId: string, update: (current: Listing) => Listing) => {
-    const existing = listingsRef.current.find(item => item.id === shulId && item.ownerId === user?.id)
-    if (!existing) return false
+  const updateOwnedShul = async (
+    shulId: string,
+    update: (current: Listing) => Listing,
+  ) => {
+    const existing = editableListing(shulId)
+    if (!existing || existing.type !== "Shul") return false
     const updated = update(existing)
     if (updated === existing) return false
     await saveListing({ ...updated, updatedAt: existing.updatedAt })
@@ -2158,45 +2486,185 @@ export default function App() {
   const logout = async () => {
     const { error } = await supabase.auth.signOut()
     if (error) return setBackendNotice(backendError(error))
-    setUser(null); setListings([]); setPage("home")
+    setUser(null)
+    setListings([])
+    setPage("home")
     window.history.replaceState({ page: "home" }, "", "/")
   }
   const content = (() => {
-    if (page === "shuls") return <ShulsPage listings={publicListings} navigate={navigate} />
+    if (page === "shuls")
+      return (
+        <ShulsPage
+          includeSamples={!directoryLoaded}
+          listings={publicListings}
+          navigate={navigate}
+        />
+      )
     if (page === "reset-password")
-      return <PasswordReset navigate={navigate} allowed={recoveryAllowed} callback={callbackState} />
-    if ((page === "admin" || page === "admin-review")) {
-      if (authLoading) return <main className="portal-page"><p role="status">Checking your account…</p></main>
+      return (
+        <PasswordReset
+          navigate={navigate}
+          allowed={recoveryAllowed}
+          callback={callbackState}
+        />
+      )
+    if (
+      page === "admin" ||
+      page === "admin-content" ||
+      page === "admin-review"
+    ) {
+      if (authLoading)
+        return (
+          <main className="portal-page">
+            <p role="status">Checking your account…</p>
+          </main>
+        )
       if (!user) return <LoginPage navigate={navigate} onLogin={setUser} />
-      if (user.role !== "admin") return <main className="portal-page"><h1>Administrator access required</h1><p>Your account does not have permission to review listings.</p></main>
-      if (dataLoading && !listings.length) return <main className="portal-page"><p role="status">Loading submissions…</p></main>
-      return <AdminWorkspace listings={listings} selectedId={page === "admin-review" ? selectedId : undefined} navigate={navigate} onRefresh={refreshData} />
+      if (user.role !== "admin")
+        return (
+          <main className="portal-page">
+            <h1>Administrator access required</h1>
+            <p>Your account does not have permission to review listings.</p>
+          </main>
+        )
+      if (dataLoading && !listings.length)
+        return (
+          <main className="portal-page">
+            <p role="status">Loading submissions…</p>
+          </main>
+        )
+      return (
+        <AdminWorkspace
+          initialTab={
+            page === "admin-content"
+              ? "content"
+              : selectedId === "all"
+                ? "all"
+                : "queue"
+          }
+          siteContent={siteContent}
+          contentLoading={contentLoading}
+          contentError={contentError}
+          onLoadContent={loadSiteContent}
+          onSaveContent={async (draft: SiteContent) => {
+            if (userRef.current?.role !== "admin")
+              throw new Error("Administrator access required.")
+            setSiteContent(
+              resolveSiteContent(
+                await rpc("admin_save_site_content", { p_content: draft }),
+              ),
+            )
+            setContentError("")
+          }}
+          listings={adminDirectory}
+          selectedId={page === "admin-review" ? selectedId : undefined}
+          navigate={navigate}
+          onRefresh={refreshData}
+        />
+      )
     }
-    const protectedPages = ["dashboard", "account", "add-listing", "mikvah-form", "shul-form", "manage-shul", "onboarding", "confirmation"]
+    const protectedPages = [
+      "dashboard",
+      "account",
+      "add-listing",
+      "mikvah-form",
+      "shul-form",
+      "manage-shul",
+      "onboarding",
+      "confirmation",
+    ]
     if (protectedPages.includes(page)) {
-      if (authLoading && !user) return <main className="portal-page"><p role="status">Loading your account…</p></main>
-      if (!user) return <LoginPage navigate={navigate} onLogin={setUser} intent={intent} />
-      if (listingsIdentity !== `${user.id}:${user.role}`) return <main className="portal-page"><p role="status">{dataLoading ? "Loading your listings…" : "Your listings could not be loaded. Please retry."}</p>{!dataLoading && <button className="button button--secondary" onClick={() => { void refreshData().catch(() => {}) }}>Retry</button>}</main>
+      if (authLoading && !user)
+        return (
+          <main className="portal-page">
+            <p role="status">Loading your account…</p>
+          </main>
+        )
+      if (!user)
+        return (
+          <LoginPage navigate={navigate} onLogin={setUser} intent={intent} />
+        )
+      if (listingsIdentity !== `${user.id}:${user.role}`)
+        return (
+          <main className="portal-page">
+            <p role="status">
+              {dataLoading
+                ? "Loading your listings…"
+                : "Your listings could not be loaded. Please retry."}
+            </p>
+            {!dataLoading && (
+              <button
+                className="button button--secondary"
+                onClick={() => {
+                  void refreshData().catch(() => {})
+                }}
+              >
+                Retry
+              </button>
+            )}
+          </main>
+        )
     }
     if (page === "find")
       return (
-        <FindPage initialOrigin={mapOrigin} listings={publicListings} navigate={navigate} />
+        <FindPage
+          includeSamples={!directoryLoaded}
+          initialOrigin={mapOrigin}
+          listings={publicListings}
+          navigate={navigate}
+        />
       )
     if (page === "shul")
       return (
         <ShulPage
           navigate={navigate}
-          listing={publicListings.find((item) => item.id === selectedId)}
-          realShul={catskillsShuls.find(
-            (item) => `real:${item.id}` === selectedId,
+          listing={publicListings.find(
+            (item) =>
+              item.id === selectedId ||
+              (selectedId?.startsWith("real:") &&
+                item.data.externalId === selectedId.slice(5)),
           )}
+          realShul={
+            directoryLoaded
+              ? undefined
+              : catskillsShuls.find((item) => `real:${item.id}` === selectedId)
+          }
           sampleShul={shuls.find(
             (item) => `sample:${item.name}` === selectedId,
           )}
         />
       )
-    if (page === "shabbos") return <ShabbosPage navigate={navigate} listings={publicListings} loading={dataLoading} error={!!backendNotice} onRetry={() => { void refreshData().catch(() => {}) }} />
-    if (page === "login" && user) return <main className="portal-page portal-page--center"><section className="auth-card"><h1>You’re signed in</h1><p>Your email is confirmed and your account is ready.</p><button className="button button--primary" onClick={() => navigate(user.role === "admin" ? "admin" : "dashboard")}>Continue to {user.role === "admin" ? "admin dashboard" : "your dashboard"}</button></section></main>
+    if (page === "shabbos")
+      return (
+        <ShabbosPage
+          includeSamples={!directoryLoaded}
+          navigate={navigate}
+          listings={publicListings}
+          loading={dataLoading}
+          error={!!backendNotice}
+          onRetry={() => {
+            void refreshData().catch(() => {})
+          }}
+        />
+      )
+    if (page === "login" && user)
+      return (
+        <main className="portal-page portal-page--center">
+          <section className="auth-card">
+            <h1>You’re signed in</h1>
+            <p>Your email is confirmed and your account is ready.</p>
+            <button
+              className="button button--primary"
+              onClick={() =>
+                navigate(user.role === "admin" ? "admin" : "dashboard")
+              }
+            >
+              Continue to{" "}
+              {user.role === "admin" ? "admin dashboard" : "your dashboard"}
+            </button>
+          </section>
+        </main>
+      )
     if (page === "login")
       return <LoginPage navigate={navigate} onLogin={setUser} intent={intent} />
     if (page === "signup")
@@ -2228,9 +2696,12 @@ export default function App() {
           user={user}
           listings={listings}
           navigate={navigate}
-          onDelete={async id => {
-            const item = listings.find(l => l.id === id)
-            await rpc("delete_draft", { p_listing_id: id, p_expected_version: item?.versionId })
+          onDelete={async (id) => {
+            const item = listings.find((l) => l.id === id)
+            await rpc("delete_draft", {
+              p_listing_id: id,
+              p_expected_version: item?.versionId,
+            })
             await refreshData()
           }}
         />
@@ -2240,15 +2711,13 @@ export default function App() {
         return <LoginPage navigate={navigate} onLogin={setUser} intent="shul" />
       return (
         <ShulManagementPage
-          listing={listings.find(
-            (item) =>
-              item.id === selectedId &&
-              item.type === "Shul" &&
-              item.ownerId === user.id,
-          )}
+          isAdmin={user.role === "admin"}
+          listing={editableListing(selectedId)}
           navigate={navigate}
           onUpdate={(update) =>
-            selectedId ? updateOwnedShul(selectedId, update) : Promise.resolve(false)
+            selectedId
+              ? updateOwnedShul(selectedId, update)
+              : Promise.resolve(false)
           }
         />
       )
@@ -2258,19 +2727,43 @@ export default function App() {
         <AccountPage
           user={user}
           navigate={navigate}
-          onUpdate={async draft => { setUser(await updateProfile(draft)) }}
+          onUpdate={async (draft) => {
+            setUser(await updateProfile(draft))
+          }}
           onLogout={logout}
         />
       )
     if (page === "add-listing") return <AddListingPage navigate={navigate} />
+    if (
+      (page === "mikvah-form" || page === "shul-form") &&
+      selectedId &&
+      (!editableListing(selectedId) ||
+        editableListing(selectedId)?.type !==
+          (page === "mikvah-form" ? "Mikvah" : "Shul"))
+    )
+      return (
+        <main className="portal-page">
+          <h1>Listing unavailable</h1>
+          <p>
+            This listing could not be found or you do not have access to edit
+            it.
+          </p>
+          <button
+            className="button button--secondary"
+            onClick={() =>
+              navigate(user?.role === "admin" ? "admin" : "dashboard")
+            }
+          >
+            Back to listings
+          </button>
+        </main>
+      )
     if (page === "mikvah-form" && user)
       return (
         <MikvahForm
           key={`${user.id}:${selectedId || "new"}`}
           user={user}
-          existing={listings.find(
-            (item) => item.id === selectedId && item.ownerId === user.id,
-          )}
+          existing={editableListing(selectedId)}
           onSave={saveListing}
           navigate={navigate}
         />
@@ -2280,9 +2773,7 @@ export default function App() {
         <ShulForm
           key={`${user.id}:${selectedId || "new"}`}
           user={user}
-          existing={listings.find(
-            (item) => item.id === selectedId && item.ownerId === user.id,
-          )}
+          existing={editableListing(selectedId)}
           onSave={saveListing}
           navigate={navigate}
         />
@@ -2300,7 +2791,11 @@ export default function App() {
           listings={publicListings}
           isLoggedIn={Boolean(user)}
           navigate={navigate}
-          onNear={coordinates => { setMapOrigin(coordinates); setMikvahQuery(""); navigate("mikvah-directory") }}
+          onNear={(coordinates) => {
+            setMapOrigin(coordinates)
+            setMikvahQuery("")
+            navigate("mikvah-directory")
+          }}
           onSearch={(query) => {
             setMapOrigin(null)
             setMikvahQuery(query)
@@ -2320,12 +2815,18 @@ export default function App() {
     if (page === "mikvah-detail")
       return (
         <MikvahDetail
-          listing={publicListings.find((item) => item.id === selectedId)}
+          listing={publicListings.find(
+            (item) =>
+              item.id === selectedId ||
+              (item.data.sourceKey === "mikvah.org" &&
+                item.data.externalId === selectedId),
+          )}
           navigate={navigate}
         />
       )
     return (
       <HomePage
+        includeSamples={!directoryLoaded}
         prayer={prayer}
         setPrayer={setPrayer}
         location={location}
@@ -2343,32 +2844,88 @@ export default function App() {
     (intent === "mikvah" &&
       ["login", "signup", "forgot", "verify"].includes(page))
   return (
-    <div className="app">
-      <Header
-        page={page}
-        mikvahTone={mikvahTone}
-        navigate={navigate}
-        user={user}
-        onLogout={logout}
-      />
-      {locationFeedback && <p className="backend-notice" role="status">{locationFeedback}</p>}
-      {backendNotice && <div className="backend-notice" role="alert">{backendNotice}<button onClick={() => { void refreshData().catch(() => {}) }}>Retry connection</button></div>}
-      {user && page === "dashboard" && <div style={{ width: "min(1100px, calc(100% - 32px))", margin: "24px auto" }}><LegacyImport user={user} onImported={refreshData} /></div>}
-      {content}
-      <Footer mikvahTone={mikvahTone} navigate={navigate} />
-      {locationModal && (
-        <LocationModal
-          onClose={() => setLocationModal(false)}
-          onAllow={() => {
-            setLocationModal(false)
-            if (!navigator.geolocation) { setLocationFeedback("Location is unavailable. Search for an address on the map instead."); navigate("find"); return }
-            setLocationFeedback("Finding your location…")
-            navigator.geolocation.getCurrentPosition(position => {
-              setMapOrigin([position.coords.longitude, position.coords.latitude]); setLocation("Current location"); setLocationFeedback(""); navigate("find")
-            }, () => { setLocationFeedback("Your location could not be accessed. Search for an address on the map instead."); navigate("find") }, { timeout: 10000, maximumAge: 60000 })
-          }}
-        />
-      )}
-    </div>
+    <SiteContentContext.Provider value={siteContent}>
+      <AdminEditingContext.Provider
+        value={{ isAdmin: user?.role === "admin", navigate }}
+      >
+        <div className="app">
+          <Header
+            page={page}
+            mikvahTone={mikvahTone}
+            navigate={navigate}
+            user={user}
+            onLogout={logout}
+          />
+          {siteContent.announcementBanner && (
+            <div className="site-announcement" role="status">
+              {siteContent.announcementBanner}
+            </div>
+          )}
+          {locationFeedback && (
+            <p className="backend-notice" role="status">
+              {locationFeedback}
+            </p>
+          )}
+          {backendNotice && (
+            <div className="backend-notice" role="alert">
+              {backendNotice}
+              <button
+                onClick={() => {
+                  void refreshData().catch(() => {})
+                }}
+              >
+                Retry connection
+              </button>
+            </div>
+          )}
+          {user && page === "dashboard" && (
+            <div
+              style={{
+                width: "min(1100px, calc(100% - 32px))",
+                margin: "24px auto",
+              }}
+            >
+              <LegacyImport user={user} onImported={refreshData} />
+            </div>
+          )}
+          {content}
+          <Footer mikvahTone={mikvahTone} navigate={navigate} />
+          {locationModal && (
+            <LocationModal
+              onClose={() => setLocationModal(false)}
+              onAllow={() => {
+                setLocationModal(false)
+                if (!navigator.geolocation) {
+                  setLocationFeedback(
+                    "Location is unavailable. Search for an address on the map instead.",
+                  )
+                  navigate("find")
+                  return
+                }
+                setLocationFeedback("Finding your location…")
+                navigator.geolocation.getCurrentPosition(
+                  (position) => {
+                    setMapOrigin([
+                      position.coords.longitude,
+                      position.coords.latitude,
+                    ])
+                    setLocation("Current location")
+                    setLocationFeedback("")
+                    navigate("find")
+                  },
+                  () => {
+                    setLocationFeedback(
+                      "Your location could not be accessed. Search for an address on the map instead.",
+                    )
+                    navigate("find")
+                  },
+                  { timeout: 10000, maximumAge: 60000 },
+                )
+              }}
+            />
+          )}
+        </div>
+      </AdminEditingContext.Provider>
+    </SiteContentContext.Provider>
   )
 }

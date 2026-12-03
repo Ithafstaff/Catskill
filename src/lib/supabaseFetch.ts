@@ -3,10 +3,11 @@ export function createSupabaseFetch(
   projectUrl: string,
   send: typeof fetch = fetch,
 ): typeof fetch {
-  const publicDirectoryUrl = new URL(
-    "/rest/v1/rpc/directory_listings",
-    projectUrl,
-  ).href
+  const publicUrls = new Set(
+    ["directory_listings", "get_site_content"].map(
+      (name) => new URL(`/rest/v1/rpc/${name}`, projectUrl).href,
+    ),
+  )
   return (input, init) => {
     const url =
       typeof input === "string"
@@ -16,7 +17,7 @@ export function createSupabaseFetch(
           : input.url
     return send(
       input,
-      url === publicDirectoryUrl ? init : { ...init, cache: "no-store" },
+      publicUrls.has(url) ? init : { ...init, cache: "no-store" },
     )
   }
 }

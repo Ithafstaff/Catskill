@@ -25,6 +25,23 @@ Apply in order to a fresh Supabase project, using its SQL Editor or the CLI:
 2. `migrations/202610290002_import_directory.sql`
 3. `migrations/202610290003_notification_worker.sql`
 4. `migrations/202611070001_security_hardening.sql`
+5. `migrations/202611130001_listing_cover_photos.sql`
+6. `migrations/202611180001_admin_edit_power.sql`
+
+The admin editing migration is additive and repeatable. Apply it before deploying
+this frontend. It adds admin-only listing saves and website-content writes, seeds
+the three attributed shuls with explicitly illustrative schedules, and retains
+contributor ownership, moderation, immutable submitted snapshots, archive state,
+and optimistic concurrency. Website text is a public allowlisted string map;
+missing values use the frontend's existing copy. Cover photos may be retained
+when already attached to the same listing, including an admin-selected photo on
+a contributor's listing. Admin edits are recorded as `admin_edited` or
+`admin_published` audit events without fabricating contributor consent.
+
+The directory becomes authoritative after a successful server read; static shul
+fallbacks then stop appearing. This prevents an archived sourced shul from
+reappearing as a sample. If directory migrations have not been applied yet,
+admins can still promote a sourced fallback through its editor.
 
 Each file is transactional. The source import is repeatable and never overwrites
 reviewed records. The initial schema is intentionally not repeatable: do not

@@ -56,7 +56,7 @@ html {
 
 body {
   margin: 0;
-  min-width: 1180px;
+  min-width: 0;
   background: var(--cream);
   color: var(--ink);
 }
@@ -4507,7 +4507,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 .mikvah-home button:focus-visible,
 .mikvah-home input:focus-visible {
-  outline-color: rgba(140, 52, 89, .52);
+  outline-color: rgba(140, 52, 89, .58);
 }
 
 .mikvah-eyebrow {
@@ -4569,20 +4569,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   position: relative;
   overflow: hidden;
   padding: 92px 0 110px;
-  background: radial-gradient(circle at 15% 20%, rgba(255, 255, 255, .86), transparent 29%),
-    linear-gradient(120deg, var(--mikvah-light), var(--mikvah-blush));
+  border-bottom: 1px solid var(--mikvah-border);
+  background: var(--mikvah-light);
 }
 
-.mikvah-hero::after {
-  width: 430px;
-  height: 430px;
-  position: absolute;
-  right: -230px;
-  bottom: -285px;
-  border: 1px solid rgba(140, 52, 89, .1);
-  border-radius: 50%;
-  content: "";
-}
 
 .mikvah-hero__grid {
   display: grid;
@@ -4646,9 +4636,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .mikvah-hero__arch {
   height: 480px;
   overflow: hidden;
-  border: 8px solid rgba(255, 255, 255, .7);
-  border-radius: 210px 210px var(--radius-xl) var(--radius-xl);
-  box-shadow: 0 26px 60px rgba(80, 42, 59, .14);
+  border: 9px double var(--mikvah-border);
+  border-radius: 240px 240px var(--radius-md) var(--radius-md);
+  background: var(--mikvah-white);
 }
 
 .mikvah-hero__arch img {
@@ -4669,9 +4659,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   gap: 6px;
   padding: 19px 21px;
   border: 1px solid var(--mikvah-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: var(--mikvah-white);
-  box-shadow: 0 16px 38px rgba(80, 42, 59, .12);
 }
 
 .mikvah-hero__visual figcaption span {
@@ -4699,9 +4688,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .mikvah-search-panel {
   padding: 34px 38px;
   border: 1px solid var(--mikvah-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--mikvah-white);
-  box-shadow: 0 18px 48px rgba(62, 38, 49, .09);
 }
 
 .mikvah-search-panel > div:first-child {
@@ -4819,7 +4807,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   border: 1px solid var(--mikvah-border);
   border-radius: var(--radius-lg);
   background: var(--mikvah-white);
-  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+  transition: border-color .2s ease;
 }
 
 .mikvah-listing-card__information {
@@ -4848,8 +4836,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 .mikvah-listing-card:hover {
   border-color: var(--mikvah-rose);
-  box-shadow: 0 18px 40px rgba(79, 42, 59, .08);
-  transform: translateY(-4px);
+  background: var(--mikvah-light);
 }
 
 .mikvah-listing-card__top {
@@ -4920,7 +4907,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 
 .mikvah-listing-card dt {
-  color: var(--muted);
+  color: var(--slate);
 }
 
 .mikvah-listing-card dd {
@@ -5058,7 +5045,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 
 .mikvah-steps li > span {
-  color: var(--mikvah-powder);
+  color: var(--mikvah-primary);
   font-family: var(--font-serif);
   font-size: 44px;
   line-height: 1;
@@ -5348,181 +5335,663 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   }
 }
 
-/* Pink treatment for the existing Mikvah directory */
-
-.mikvah-directory-page {
-  background: var(--mikvah-light);
-}
-
-.mikvah-directory-page .directory-hero {
-  position: relative;
-  overflow: hidden;
-  padding: 92px 0 98px;
-  background: radial-gradient(circle at 78% 18%, rgba(255, 255, 255, .82), transparent 25%),
-    linear-gradient(120deg, var(--mikvah-light), var(--mikvah-blush));
-  color: var(--slate);
-}
-
-.mikvah-directory-page .directory-hero::after {
-  width: 360px;
-  height: 360px;
-  position: absolute;
-  right: -150px;
-  bottom: -245px;
-  border: 1px solid rgba(140, 52, 89, .12);
-  border-radius: 50%;
-  content: "";
-}
-
-.mikvah-directory-page .directory-hero .portal-container {
-  position: relative;
-  z-index: 1;
-}
-
-.mikvah-directory-page .directory-hero .eyebrow {
+/* Shared Mikvah directory and visiting information, using the established tokens. */
+.mikvah-hero__dedication {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 0 0 24px;
   color: var(--mikvah-primary);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
-.mikvah-directory-page .directory-hero h1 {
+.mikvah-hero__dedication [lang="he"] {
+  width: fit-content;
+  font-family: var(--font-serif);
+  font-size: 26px;
+}
+
+.mikvah-town-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 22px;
+  color: var(--mikvah-primary);
+  font-family: var(--font-sans);
+}
+
+.mikvah-town-filters > span {
+  margin-right: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mikvah-town-filters button {
+  min-height: 44px;
+  padding: 9px 15px;
+  border: 1px solid var(--mikvah-border);
+  border-radius: 24px;
+  background: var(--mikvah-white);
+  color: var(--mikvah-primary);
+  font-size: 13px;
+  transition: background-color .18s ease, border-color .18s ease;
+}
+
+.mikvah-town-filters button:hover {
+  border-color: var(--mikvah-rose);
+  background: var(--mikvah-blush);
+}
+
+.mikvah-town-filters button[aria-pressed="true"] {
+  border-color: var(--mikvah-primary);
+  background: var(--mikvah-primary);
+  color: var(--mikvah-white);
+}
+
+.mikvah-town-badge,
+.mikvah-source-badge,
+.mikvah-season-badge,
+.mikvah-appointment-badge {
+  display: inline-block;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px 9px;
+  border: 1px solid var(--mikvah-border);
+  border-radius: 4px;
+  background: var(--mikvah-light);
+  color: var(--mikvah-primary);
+  font: 500 12px/1.5 var(--font-sans);
+  overflow-wrap: anywhere;
+}
+
+.mikvah-town-badge {
+  background: var(--mikvah-blush);
+}
+
+.mikvah-source-badge {
+  background: var(--mikvah-white);
+}
+
+.mikvah-appointment-badge {
+  background: var(--mikvah-blush);
+}
+
+.mikvah-listing-card__top {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mikvah-listing-card__phone {
+  margin: 16px 0 20px;
+  color: var(--slate);
+  font-size: 13px;
+}
+
+.mikvah-listing-card__phone a,
+.mikvah-phone-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--mikvah-primary);
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.mikvah-directory-page,
+.mikvah-detail-page {
+  background: var(--mikvah-light);
+  color: var(--slate);
+  font-family: var(--font-sans);
+  accent-color: var(--mikvah-primary);
+  caret-color: var(--mikvah-primary);
+}
+
+:is(.mikvah-home, .mikvah-directory-page, .mikvah-detail-page) ::selection {
+  background: var(--mikvah-powder);
   color: var(--navy);
 }
 
+:is(.mikvah-home, .mikvah-directory-page, .mikvah-detail-page) :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid rgba(140, 52, 89, .58);
+  outline-offset: 3px;
+}
+
+.mikvah-directory-page .directory-hero,
+.mikvah-detail-page .detail-hero {
+  padding: 56px 0;
+  border-bottom: 6px double var(--mikvah-border);
+  background: var(--mikvah-blush);
+}
+
 .mikvah-directory-page .directory-hero p:not(.eyebrow) {
+  max-width: 66ch;
   color: var(--slate);
-  font-size: 16px;
+  line-height: 1.75;
 }
 
-.mikvah-directory-page .directory-search {
-  max-width: 780px;
-  margin-top: 34px;
-  padding: 8px;
-  border: 1px solid var(--mikvah-border);
-  border-radius: var(--radius-md);
-  background: var(--white);
-  box-shadow: 0 16px 38px rgba(80, 42, 59, .1);
-}
-
-.mikvah-directory-page .directory-search input {
-  min-height: 52px;
-  padding-inline: 16px;
-}
-
-.mikvah-directory-page .directory-search:focus-within {
-  border-color: var(--mikvah-primary);
-  box-shadow: 0 0 0 3px rgba(140, 52, 89, .08),
-    0 16px 38px rgba(80, 42, 59, .1);
-}
-
-.mikvah-directory-page .mikvah-directory-button.button {
-  min-height: 52px;
-  border-color: var(--mikvah-primary);
-  background: var(--mikvah-primary);
-  color: var(--white);
-}
-
-.mikvah-directory-page .mikvah-directory-button.button:hover,
-.mikvah-directory-page .mikvah-directory-card-button.button:hover {
-  border-color: var(--mikvah-primary-hover);
-  background: var(--mikvah-primary-hover);
-  color: var(--white);
+.mikvah-directory-page .eyebrow {
+  color: var(--mikvah-primary);
 }
 
 .mikvah-directory-page .directory-results {
   background: var(--mikvah-light);
 }
 
-.mikvah-directory-page .section-title .eyebrow {
-  color: var(--mikvah-primary);
+:is(.mikvah-directory-page, .mikvah-detail-page) :is(h1, h2, h3, .directory-place-title) {
+  color: var(--navy);
+  font-family: var(--font-serif);
+  font-weight: 500;
 }
 
-.mikvah-directory-page .mikvah-directory-secondary.button {
-  border-color: var(--mikvah-border);
-  color: var(--mikvah-primary);
+:is(.mikvah-directory-page, .mikvah-detail-page) .directory-explorer {
+  color: var(--navy);
+  font-family: var(--font-sans);
 }
 
-.mikvah-directory-page .mikvah-directory-secondary.button:hover {
-  border-color: var(--mikvah-primary);
-  background: var(--mikvah-blush);
-}
-
-.mikvah-directory-page .directory-grid {
-  gap: 25px;
-}
-
-.mikvah-directory-page .directory-grid article {
-  min-height: 330px;
-  padding: 30px;
-  border-color: var(--mikvah-border);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 8px 24px rgba(80, 42, 59, .035);
-  transition: border-color .2s ease,
-    box-shadow .2s ease,
-    transform .2s ease;
-}
-
-.mikvah-directory-page .directory-grid article:hover {
-  border-color: var(--mikvah-rose);
-  box-shadow: 0 18px 42px rgba(80, 42, 59, .09);
-  transform: translateY(-4px);
-}
-
-.mikvah-directory-page .directory-grid .choice-icon {
+.mikvah-directory-page .directory-explorer__search {
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid var(--mikvah-border);
   border-radius: var(--radius-md);
-  background: var(--mikvah-light);
-  color: var(--mikvah-primary);
+  background: var(--mikvah-white);
 }
 
-.mikvah-directory-page .directory-grid h3 {
-  font-size: 23px;
-}
-
-.mikvah-directory-page .directory-grid p {
-  flex: 1;
-  min-height: 58px;
-}
-
-.mikvah-directory-page .directory-grid small {
-  min-height: 28px;
-  color: var(--muted);
-  line-height: 1.45;
-}
-
-.mikvah-directory-page .mikvah-directory-card-button.button {
-  border-color: var(--mikvah-primary);
-  background: var(--mikvah-primary);
-  color: var(--white);
-}
-
-.mikvah-directory-page .public-empty {
+.mikvah-directory-page .directory-explorer__search :is(input, select),
+.mikvah-directory-page .address-autocomplete ul {
+  min-width: 0;
   border-color: var(--mikvah-border);
-  border-radius: var(--radius-lg);
-  background: var(--white);
+  background: var(--mikvah-white);
+  color: var(--navy);
 }
 
-.mikvah-directory-page .public-empty > span {
+.mikvah-directory-page .directory-explorer__search input::placeholder {
+  color: var(--slate);
+  opacity: 1;
+}
+
+.mikvah-directory-page .address-autocomplete {
+  color: var(--navy);
+}
+
+.mikvah-directory-page .address-autocomplete li[aria-selected="true"] {
   background: var(--mikvah-blush);
+}
+
+.mikvah-directory-page .directory-explorer__search input:focus {
+  outline-color: rgba(140, 52, 89, .58);
+}
+
+.mikvah-directory-page .directory-explorer__search .button {
+  border-color: var(--mikvah-border);
   color: var(--mikvah-primary);
 }
 
-.mikvah-directory-page button:focus-visible,
-.mikvah-directory-page input:focus-visible {
-  outline-color: rgba(140, 52, 89, .55);
+.mikvah-directory-page .directory-explorer__summary {
+  padding-block: 22px;
+  color: var(--slate);
 }
 
+.mikvah-directory-page .directory-explorer__layout {
+  grid-template-columns: minmax(0, 1.2fr) minmax(330px, 1fr);
+  border-color: var(--mikvah-border);
+  background: var(--mikvah-white);
+}
+
+:is(.mikvah-directory-page, .mikvah-detail-page) .directory-explorer__list {
+  border-color: var(--mikvah-border);
+  scrollbar-color: var(--mikvah-rose) var(--mikvah-light);
+}
+
+:is(.mikvah-directory-page, .mikvah-detail-page) .directory-explorer__list article {
+  padding: 24px;
+  border-color: var(--mikvah-border);
+}
+
+:is(.mikvah-directory-page, .mikvah-detail-page) .directory-explorer__list article.is-selected {
+  background: var(--mikvah-blush);
+  box-shadow: none;
+  outline: 1px solid var(--mikvah-primary);
+  outline-offset: -1px;
+}
+
+:is(.mikvah-directory-page, .mikvah-detail-page) .directory-place-title {
+  min-height: 44px;
+  font-size: 22px;
+  line-height: 1.35;
+}
+
+:is(.mikvah-directory-page, .mikvah-detail-page) .directory-explorer__list small {
+  color: var(--slate);
+  line-height: 1.6;
+}
+
+.directory-place__visiting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.directory-place__visiting > p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.directory-place__visiting > .mikvah-phone-link {
+  flex-basis: 100%;
+}
+
+:is(.mikvah-directory-page, .mikvah-detail-page) .directory-place-actions {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+:is(.mikvah-directory-page, .mikvah-detail-page) .directory-place-actions button {
+  min-height: 44px;
+  color: var(--mikvah-primary);
+  text-underline-offset: 4px;
+}
+
+.mikvah-directory-page .directory-place-actions button:first-child {
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--mikvah-primary);
+  color: var(--mikvah-white);
+  text-decoration: none;
+}
+
+.mikvah-directory-page .directory-place-actions button:first-child:hover {
+  background: var(--mikvah-primary-hover);
+}
+
+:is(.mikvah-directory-page, .mikvah-detail-page) :is(.directory-explorer__summary button, .directory-map-note button, .directory-map-selection button) {
+  min-height: 44px;
+  color: var(--mikvah-primary);
+  text-underline-offset: 4px;
+}
+
+:is(.mikvah-directory-page, .mikvah-detail-page) .directory-map-selection {
+  border: 1px solid var(--mikvah-border);
+  border-radius: var(--radius-sm);
+  background: var(--mikvah-white);
+  box-shadow: none;
+}
+
+:is(.mikvah-directory-page, .mikvah-detail-page) .directory-map-selection div {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+:is(.mikvah-directory-page, .mikvah-detail-page) .directory-map-note {
+  color: var(--slate);
+}
+
+:is(.mikvah-directory-page, .mikvah-detail-page) .directory-map-pin--mikvah {
+  --pin-color: var(--mikvah-primary);
+  color: var(--mikvah-white);
+}
+
+:is(.mikvah-directory-page, .mikvah-detail-page) .directory-map-pin.is-selected .directory-map-pin__body {
+  border-color: var(--mikvah-powder);
+  box-shadow: 0 0 0 2px var(--mikvah-primary);
+}
+
+:is(.mikvah-directory-page, .mikvah-detail-page) .directory-map-pin:focus-visible .directory-map-pin__body {
+  outline-color: rgba(140, 52, 89, .58);
+}
+
+:is(.mikvah-directory-page, .mikvah-detail-page) .directory-map-legend {
+  border-color: var(--mikvah-border);
+  background: var(--mikvah-white);
+  color: var(--navy);
+  font-family: var(--font-sans);
+}
+
+:is(.mikvah-directory-page, .mikvah-detail-page) .directory-map-legend__mikvah {
+  background: var(--mikvah-primary);
+}
+
+:is(.mikvah-directory-page, .mikvah-detail-page) .button--secondary {
+  border-color: var(--mikvah-border);
+  background: var(--mikvah-white);
+  color: var(--mikvah-primary);
+}
+
+:is(.mikvah-directory-page, .mikvah-detail-page) .button--secondary:hover {
+  border-color: var(--mikvah-rose);
+  background: var(--mikvah-blush);
+}
+
+.mikvah-detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  margin-top: 24px;
+}
+
+.mikvah-detail-header > div:first-child {
+  max-width: 780px;
+}
+
+.mikvah-detail-header h1 {
+  margin: 18px 0;
+  font-size: clamp(32px, 3.8vw, 52px);
+  line-height: 1.16;
+  overflow-wrap: anywhere;
+}
+
+.mikvah-detail-header p {
+  margin: 10px 0;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.mikvah-detail-header .mikvah-detail-address {
+  color: var(--navy);
+  font-size: 16px;
+}
+
+.mikvah-detail-header .mikvah-actions {
+  flex-shrink: 0;
+  flex-direction: column;
+}
+
+.mikvah-detail-page .public-detail {
+  padding-block: 52px 64px;
+}
+
+.mikvah-visiting-intro {
+  max-width: 70ch;
+  margin-bottom: 28px;
+}
+
+.mikvah-visiting-intro h2 {
+  margin: 0 0 12px;
+  font-size: 32px;
+}
+
+.mikvah-visiting-intro p {
+  margin: 0;
+  line-height: 1.75;
+  font-size: 14px;
+}
+
+.mikvah-visit-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr);
+  align-items: start;
+  gap: 28px;
+}
+
+.mikvah-visit-cards {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+
+.mikvah-info-card {
+  min-width: 0;
+  padding: 28px;
+  border: 1px solid var(--mikvah-border);
+  border-radius: var(--radius-md);
+  background: var(--mikvah-white);
+}
+
+.mikvah-info-card h3, .mikvah-visit-aside h3 {
+  margin: 0;
+  font-size: 23px;
+  line-height: 1.4;
+}
+
+.mikvah-info-card__heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.mikvah-detail-page .mikvah-info-card dl {
+  margin: 0;
+  border-top-color: var(--mikvah-border);
+}
+
+.mikvah-detail-page .mikvah-info-card dl div {
+  grid-template-columns: minmax(130px, .85fr) minmax(0, 1.4fr);
+  align-items: center;
+  gap: 16px;
+  padding: 13px 0;
+}
+
+.mikvah-detail-page .mikvah-info-card dt {
+  color: var(--slate);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.mikvah-detail-page .mikvah-info-card dd {
+  color: var(--navy);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.mikvah-detail-page .mikvah-info-card .mikvah-hours-unconfirmed {
+  color: var(--mikvah-primary);
+}
+
+.mikvah-info-card > p {
+  margin-bottom: 0;
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.mikvah-card-note {
+  margin: 18px 0 0;
+  color: var(--slate);
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+.mikvah-detail-page .public-detail .mikvah-visit-aside {
+  gap: 20px;
+  padding: 28px;
+  border: 1px solid var(--mikvah-border);
+  border-top: 6px double var(--mikvah-rose);
+  border-radius: var(--radius-md);
+  background: var(--mikvah-white);
+}
+
+.mikvah-visit-aside address {
+  color: var(--navy);
+  font-style: normal;
+  font-size: 15px;
+  line-height: 1.75;
+}
+
+.mikvah-visit-aside .button {
+  white-space: normal;
+  text-align: center;
+}
+
+.mikvah-source-verification {
+  padding-top: 24px;
+  border-top: 1px solid var(--mikvah-border);
+}
+
+.mikvah-source-verification h3 {
+  margin-top: 16px;
+  font-size: 21px;
+}
+
+.mikvah-source-verification .text-link {
+  min-height: 44px;
+  color: var(--mikvah-primary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+:is(.mikvah-directory-page, .mikvah-detail-page) .text-link::after {
+  background: var(--mikvah-rose);
+}
+
+.mikvah-detail-map {
+  padding-bottom: 60px;
+}
+
+.mikvah-detail-map h2 {
+  font-size: 30px;
+}
+
+.sample-schedule-badge {
+  display: inline-block;
+  width: fit-content;
+  padding: 5px 9px;
+  border: 1px solid var(--line-dark);
+  border-radius: 4px;
+  background: var(--warm);
+  color: var(--navy);
+  font: 600 12px/1.5 var(--font-sans);
+}
+
+.sample-minyan-section {
+  margin-bottom: 36px;
+}
+
+.sample-minyan-section .heading {
+  margin-top: 16px;
+}
+
+.sample-minyan-section h3 {
+  margin: 22px 0 10px;
+  color: var(--navy);
+  font-size: 16px;
+}
+
+.sample-minyan-section ul {
+  padding-left: 20px;
+  color: var(--slate);
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+@media (max-width: 1100px) {
+  .mikvah-detail-header {
+    align-items: start;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .mikvah-detail-header .mikvah-actions {
+    flex-direction: row;
+  }
+
+  .mikvah-directory-page .directory-explorer__layout {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 1fr);
+  }
+
+}
+@media (max-width: 900px) {
+  .mikvah-visit-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mikvah-hero__grid {
+    grid-template-columns: minmax(0, 1fr) minmax(250px, .75fr);
+    gap: 28px;
+  }
+
+}
+@media (max-width: 760px) {
+  .mikvah-directory-page .directory-explorer__layout {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mikvah-directory-page .directory-explorer__list {
+    order: -1;
+    max-height: none;
+    border: 0;
+  }
+
+  .mikvah-directory-page .directory-explorer__map {
+    border-top: 1px solid var(--mikvah-border);
+  }
+
+  .mikvah-hero__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mikvah-town-filters > span {
+    flex-basis: 100%;
+  }
+
+  .mikvah-directory-page .directory-explorer__search {
+    padding: 18px;
+  }
+
+}
 @media (max-width: 700px) {
-  .mikvah-directory-page .directory-hero {
-    padding: 65px 0 75px;
+  .mikvah-directory-page .directory-explorer__search > label,
+  .mikvah-directory-page .directory-explorer__search .address-autocomplete {
+    flex-basis: 100%;
   }
 
-  .mikvah-directory-page .directory-search {
-    padding: 10px;
+  .mikvah-directory-page .directory-explorer__search input {
+    font-size: 16px;
   }
+
+  .mikvah-info-card, .mikvah-detail-page .public-detail .mikvah-visit-aside {
+    padding: 22px;
+  }
+
+  .mikvah-detail-page .mikvah-info-card dl div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .mikvah-detail-header .mikvah-actions {
+    width: 100%;
+  }
+
+  .mikvah-detail-header .mikvah-actions .button {
+    flex: 1 1 180px;
+  }
+
+  .mikvah-directory-page .directory-explorer__summary {
+    align-items: start;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .mikvah-town-filters button {
+    padding-inline: 12px;
+  }
+
 }
-
 @media (prefers-reduced-motion: reduce) {
-  .mikvah-directory-page .directory-grid article {
-    transition: none;
+  html:has(.mikvah-home, .mikvah-directory-page, .mikvah-detail-page) {
+    scroll-behavior: auto;
   }
+
+  :is(.mikvah-home, .mikvah-directory-page, .mikvah-detail-page) *,
+  :is(.mikvah-home, .mikvah-directory-page, .mikvah-detail-page) *::before,
+  :is(.mikvah-home, .mikvah-directory-page, .mikvah-detail-page) *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+
 }
 
 @media (max-width: 900px) {

@@ -1,4 +1,6 @@
+import ListingEditActions from "./AdminEditing"
 import {
+  Fragment,
   lazy,
   Suspense,
   useEffect,
@@ -16,6 +18,16 @@ import { formatMinyanSchedule, type MinyanSchedule } from "./MinyanSchedule"
 import type { LocatedPlace } from "./DirectoryMapCanvas"
 import "./maps.css"
 const MapCanvas = lazy(() => import("./DirectoryMapCanvas"))
+
+function ShulScheduleDisclosure({ children }: { children: ReactNode }) {
+  return (
+    <details className="directory-place-schedule">
+      <summary>Minyan schedule</summary>
+      {children}
+    </details>
+  )
+}
+
 export default function DirectoryExplorer({
   places,
   onOpen,
@@ -26,6 +38,7 @@ export default function DirectoryExplorer({
   findMode = false,
   prayerControls,
   shulsMode = false,
+  townOptions = [],
 }: {
   initialOrigin?: [number, number] | null
   places: MapPlace[]
@@ -36,6 +49,7 @@ export default function DirectoryExplorer({
   findMode?: boolean
   prayerControls?: ReactNode
   shulsMode?: boolean
+  townOptions?: string[]
 }) {
   const [points, setPoints] = useState<Record<string, GeocodedPoint | null>>({})
   const [query, setQuery] = useState(initialQuery)
@@ -53,9 +67,15 @@ export default function DirectoryExplorer({
   const [view, setView] = useState<"list" | "map">("list")
   const [locationExpanded, setLocationExpanded] = useState(false)
   const locationFieldsId = useId()
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const resultsHeadingRef = useRef<HTMLHeadingElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const revealSelectedListing = useRef(false)
   const mounted = useRef(true)
+  useEffect(() => {
+    // Shabbos is a weekly planning view, including when opened on a weekday.
+    if (prayer === "Shabbos") setDateFilter("any")
+  }, [prayer])
   useEffect(() => {
     mounted.current = true
     return () => {
@@ -142,15 +162,16 @@ export default function DirectoryExplorer({
     }
     return true
   }
+  const normalizedQuery = (shulsMode ? query.trim() : query).toLowerCase()
   const filtered = useMemo(
     () =>
       places
         .filter((place) => {
           if (
-            query &&
+            normalizedQuery &&
             !`${place.name} ${place.address}`
               .toLowerCase()
-              .includes(query.toLowerCase())
+              .includes(normalizedQuery)
           )
             return false
           if (!place.schedules.length) return !prayer && timeFilter === "any"
@@ -181,7 +202,7 @@ export default function DirectoryExplorer({
       places,
       signature,
       points,
-      query,
+      normalizedQuery,
       prayer,
       origin,
       radius,
@@ -284,6 +305,81 @@ export default function DirectoryExplorer({
       if (mounted.current) setLocating(false)
     }
   }
+  const clearSearch = () => {
+    setQuery("")
+    setArea("")
+    setOrigin(null)
+    setRadius("all")
+    setSelected("")
+    setReset((value) => value + 1)
+    setNotice("")
+  }
+  const browseTowns = useMemo(() => {
+    if (!shulsMode) return townOptions
+    const towns = new Map<string, string>()
+    for (const { town } of places) {
+      if (town) towns.set(town.toLowerCase(), town)
+    }
+    return [...towns.values()].sort((a, b) => a.localeCompare(b))
+  }, [places, shulsMode, townOptions])
+  const townFilters = browseTowns.length > 0 && (
+    <div
+      className={shulsMode ? "directory-town-filters" : "mikvah-town-filters"}
+      role="group"
+      aria-label={shulsMode ? "Browse shuls by town" : "Filter Mikvahs by town"}
+    >
+      <span>Browse by town</span>
+      <button
+        type="button"
+        aria-pressed={!normalizedQuery}
+        onClick={() => setQuery("")}
+      >
+        All towns
+      </button>
+      {browseTowns.map((town) => (
+        <button
+          key={town}
+          type="button"
+          aria-pressed={
+            shulsMode ? normalizedQuery === town.toLowerCase() : query === town
+          }
+          onClick={() => {
+            setQuery(town)
+            setSelected("")
+          }}
+        >
+          {town}
+        </button>
+      ))}
+    </div>
+  )
+  const useLocationButton = (
+    <button
+      className={`button ${shulsMode ? "button--ghost directory-use-location" : "button--secondary"}`}
+      type="button"
+      onClick={locate}
+      disabled={locating}
+    >
+      {shulsMode && (
+        <svg
+          width="19"
+          height="19"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v3m0 14v3M2 12h3m14 0h3" />
+        </svg>
+      )}
+      {locating
+        ? "Finding location…"
+        : shulsMode ? "Use My Location" : "Use my location"}
+    </button>
+  )
   const locationControls = (
     <>
       <AddressAutocomplete
@@ -338,15 +434,7 @@ export default function DirectoryExplorer({
           </select>
         </label>
       )}
-      <button
-        className={`button button--secondary${
-          shulsMode ? " directory-use-location" : ""
-        }`}
-        onClick={locate}
-        disabled={locating}
-      >
-        {locating ? "Finding location…" : "Use my location"}
-      </button>
+      {!shulsMode && useLocationButton}
       <label className="directory-filter">
         Distance
         <select
@@ -371,23 +459,116 @@ export default function DirectoryExplorer({
       </label>
     </>
   )
+  const ScheduleContent = shulsMode ? ShulScheduleDisclosure : Fragment
   return (
     <section
       className={`directory-explorer${
         compact ? " directory-explorer--compact" : ""
       }${
         shulsMode
-          ? ` directory-explorer--shuls directory-explorer--${view}${
-              locationExpanded ? " directory-explorer--location-open" : ""
-            }`
+          ? ` directory-explorer--shuls directory-explorer--${view}`
           : ""
       }`}
       aria-label="Map and directory listings"
     >
-      {!compact && (
+      {!compact && shulsMode && (
+        <div className="directory-explorer__search">
+          <h2>Find a Shul in the Catskills</h2>
+          <form
+            className="directory-search-form"
+            role="search"
+            aria-label="Search shuls"
+            onSubmit={(event) => {
+              event.preventDefault()
+              resultsHeadingRef.current?.focus()
+            }}
+          >
+            <label className="directory-search-input">
+              <span className="sr-only">Shul name, town, or ZIP code</span>
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-4-4" />
+              </svg>
+              <input
+                type="search"
+                ref={searchInputRef}
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value)
+                  setSelected("")
+                }}
+                placeholder="Enter a shul name, town, or ZIP code"
+              />
+            </label>
+            <button className="button button--primary" type="submit">
+              Search Shuls
+            </button>
+            {useLocationButton}
+          </form>
+          {townFilters}
+          <div className="directory-search-options">
+            <button
+              className="directory-location-toggle"
+              type="button"
+              aria-expanded={locationExpanded}
+              aria-controls={locationFieldsId}
+              onClick={() => setLocationExpanded((open) => !open)}
+            >
+              <span>
+                {origin ? "Address and distance · Location set" : "Address and distance"}
+              </span>
+              <svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
+            {(query || area || origin || radius !== "all") && (
+              <button
+                className="directory-clear-search"
+                type="button"
+                onClick={() => {
+                  clearSearch()
+                  searchInputRef.current?.focus()
+                }}
+              >
+                Clear search
+              </button>
+            )}
+          </div>
+          <div
+            id={locationFieldsId}
+            className="directory-location-fields"
+            hidden={!locationExpanded}
+          >
+            {locationControls}
+          </div>
+          {notice && (
+            <p className="directory-search-status" role="status">{notice}</p>
+          )}
+        </div>
+      )}
+      {!compact && !shulsMode && (
         <div className="directory-explorer__search">
           <label className="directory-text-search">
-            {shulsMode ? "Search shuls" : "Filter listings"}
+            Filter listings
             <input
               type="search"
               value={query}
@@ -395,69 +576,38 @@ export default function DirectoryExplorer({
               placeholder="Name, town, or ZIP"
             />
           </label>
-          {shulsMode ? (
-            <>
-              <button
-                className="directory-location-toggle"
-                type="button"
-                aria-expanded={locationExpanded}
-                aria-controls={locationFieldsId}
-                onClick={() => setLocationExpanded((open) => !open)}
-              >
-                <span>
-                  Search near a location{origin ? " · Location set" : ""}
-                </span>
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  aria-hidden="true"
-                >
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
-              </button>
-              <div id={locationFieldsId} className="directory-location-fields">
-                {locationControls}
-              </div>
-            </>
-          ) : (
-            locationControls
-          )}
+          {locationControls}
           {(query || area || origin) && (
             <button
-              className={`button button--secondary${
-                shulsMode ? " directory-clear-search" : ""
-              }`}
-              onClick={() => {
-                setQuery("")
-                setArea("")
-                setOrigin(null)
-                setRadius("all")
-                setSelected("")
-                setReset((value) => value + 1)
-                setNotice("")
-              }}
+              className="button button--secondary"
+              onClick={clearSearch}
             >
               Clear search
             </button>
           )}
         </div>
       )}
-      {notice && <p role="status">{notice}</p>}
+      {!compact && !shulsMode && townFilters}
+      {!shulsMode && notice && <p role="status">{notice}</p>}
       {findMode && (
         <p className="directory-map-note directory-filter-note">
           Holiday and seasonal schedules may vary; confirm dates with the shul.
           Time filters show fixed times only.
         </p>
       )}
-      <div className="directory-explorer__summary" aria-live="polite">
-        <span>
-          {filtered.length} {filtered.length === 1 ? "location" : "locations"} ·{" "}
-          {located.length} on map{loading ? " · Locating addresses…" : ""}
-        </span>
+      <div
+        className="directory-explorer__summary"
+        aria-live={shulsMode ? undefined : "polite"}
+      >
+        <div>
+          {shulsMode && (
+            <h2 ref={resultsHeadingRef} tabIndex={-1}>Directory Results</h2>
+          )}
+          <span aria-live={shulsMode ? "polite" : undefined}>
+            {filtered.length} {filtered.length === 1 ? "location" : "locations"} ·{" "}
+            {located.length} on map{loading ? " · Locating addresses…" : ""}
+          </span>
+        </div>
         <button
           onClick={() => {
             if (shulsMode) setView("map")
@@ -494,8 +644,7 @@ export default function DirectoryExplorer({
       )}
       {shulsMode && view === "map" && filtered.length === 0 && (
         <p className="directory-empty-notice" role="status">
-          No matching locations. Try another name, a wider distance, or clear
-          your search.
+          No matching shuls. Try another name, town, or ZIP code, or clear your search.
         </p>
       )}
       <div className="directory-explorer__layout">
@@ -513,12 +662,25 @@ export default function DirectoryExplorer({
             <div className="directory-map-selection">
               <strong>{selectedPlace.name}</strong>
               <span>{selectedPlace.address}</span>
+              {selectedPlace.kind === "Mikvah" && selectedPlace.phone && (
+                <a
+                  className="mikvah-phone-link"
+                  href={`tel:${selectedPlace.phone.replace(/[^+\d]/g, "")}`}
+                >
+                  {selectedPlace.phone}
+                </a>
+              )}
               <div>
                 {!compact && (
                   <button onClick={() => onOpen(selectedPlace)}>
                     View details
                   </button>
                 )}
+                <ListingEditActions
+                  id={selectedPlace.listingId}
+                  type={selectedPlace.kind}
+                  compact
+                />
                 <button onClick={() => directions(selectedPlace)}>
                   Directions
                 </button>
@@ -550,11 +712,13 @@ export default function DirectoryExplorer({
         >
           {filtered.length === 0 && (
             <div className="directory-map-empty">
-              <h3>No matching locations</h3>
+              <h3>{shulsMode ? "No matching shuls" : "No matching locations"}</h3>
               <p>
                 {prayer
-                  ? "No published schedules match this prayer. Choose All shuls to browse locations."
-                  : "Try a wider distance or clear your search."}
+                  ? "No schedules match these filters. Try Any day, another time, or All shuls."
+                  : shulsMode
+                    ? "Try another name, town, or ZIP code, or clear your search."
+                    : "Try a wider distance or clear your search."}
               </p>
             </div>
           )}
@@ -578,7 +742,20 @@ export default function DirectoryExplorer({
                   </strong>
                 </div>
               )}
-              {!findMode && !compact && <ListingMedia name={place.name} kind={place.kind} address={place.address} point={place.point} photoPath={place.coverPhotoPath} photoUrl={place.photoUrl} />}
+              {!findMode &&
+                !compact &&
+                (place.kind === "Shul" ||
+                  place.coverPhotoPath ||
+                  place.photoUrl) && (
+                  <ListingMedia
+                    name={place.name}
+                    kind={place.kind}
+                    address={place.address}
+                    point={place.point}
+                    photoPath={place.coverPhotoPath}
+                    photoUrl={place.photoUrl}
+                  />
+                )}
               <div className="directory-place__content">
                 {shulsMode && selected === place.id && (
                   <span className="directory-place-selected">
@@ -593,6 +770,46 @@ export default function DirectoryExplorer({
                   {place.name}
                 </button>
                 <p>{place.address}</p>
+                {place.kind === "Mikvah" && (
+                  <div className="directory-place__visiting">
+                    {place.phone ? (
+                      <a
+                        className="mikvah-phone-link"
+                        href={`tel:${place.phone.replace(/[^+\d]/g, "")}`}
+                      >
+                        {place.phone}
+                      </a>
+                    ) : (
+                      <p>Phone not listed · Check source details</p>
+                    )}
+                    <p>
+                      Appointments:{" "}
+                      {place.appointmentRequired === "Yes"
+                        ? "Required"
+                        : place.appointmentRequired === "No"
+                          ? "Not required"
+                          : place.appointmentRequired || "Confirm directly"}
+                    </p>
+                    <span className="mikvah-season-badge">
+                      {place.season || "Confirm seasonal opening"}
+                    </span>
+                    {place.sourceLabel &&
+                      (place.sourceUrl ? (
+                        <a
+                          className="mikvah-source-badge"
+                          href={place.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Source: {place.sourceLabel}
+                        </a>
+                      ) : (
+                        <span className="mikvah-source-badge">
+                          Source: {place.sourceLabel}
+                        </span>
+                      ))}
+                  </div>
+                )}
                 <small>
                   {place.distance !== null
                     ? `${place.distance.toFixed(1)} miles in a straight line · `
@@ -606,16 +823,25 @@ export default function DirectoryExplorer({
                       : "Map location unavailable"}
                 </small>
                 {place.schedules.length > 0 ? (
-                  <ul>
-                    {place.schedules
-                      .filter(matchesSchedule)
-                      .slice(findMode ? 1 : 0)
-                      .map((schedule) => (
-                        <li key={schedule.id}>
-                          {formatMinyanSchedule(schedule)}
-                        </li>
-                      ))}
-                  </ul>
+                  <ScheduleContent>
+                    {place.schedules.some((schedule) =>
+                      schedule.notes?.includes("Sample schedule"),
+                    ) && (
+                      <span className="sample-schedule-badge">
+                        Sample schedule — confirm with shul
+                      </span>
+                    )}
+                    <ul>
+                      {place.schedules
+                        .filter(matchesSchedule)
+                        .slice(findMode ? 1 : 0)
+                        .map((schedule) => (
+                          <li key={schedule.id}>
+                            {formatMinyanSchedule(schedule)}
+                          </li>
+                        ))}
+                    </ul>
+                  </ScheduleContent>
                 ) : (
                   place.kind === "Shul" &&
                   !findMode && (
@@ -623,6 +849,11 @@ export default function DirectoryExplorer({
                   )
                 )}
                 <div className="directory-place-actions">
+                  <ListingEditActions
+                    id={place.listingId}
+                    type={place.kind}
+                    compact
+                  />
                   {!compact && (
                     <button onClick={() => onOpen(place)}>View details</button>
                   )}

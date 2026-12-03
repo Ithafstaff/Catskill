@@ -1,3 +1,4 @@
+import { migrateAdminEditing, adminDatabaseCases } from "./adminDatabaseCases.mjs"
 import test from "node:test"
 import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"
@@ -114,6 +115,7 @@ test("security migration rejects malformed content and preserves authorization",
     },
   )
   await migrate("202611070001_security_hardening")
+  await migrateAdminEditing(db)
 
   await t.test(
     "malformed nested values, oversized text, invalid arrays and excess items are rejected",
@@ -206,7 +208,7 @@ test("security migration rejects malformed content and preserves authorization",
           "select tablename, rowsecurity from pg_tables where schemaname='public'",
         )
       ).rows
-      assert.equal(tables.length, 12)
+      assert.equal(tables.length, 13)
       assert(tables.every((table) => table.rowsecurity))
       for (const table of tables) {
         await assert.rejects(
@@ -325,4 +327,5 @@ test("security migration rejects malformed content and preserves authorization",
       await save(other)
     },
   )
+  await adminDatabaseCases(t, { db, as, owner, other, admin, unverified })
 })

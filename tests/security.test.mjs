@@ -50,6 +50,8 @@ test("profile, Auth and private RPC requests use no-store; public directory reta
     "/auth/v1/user",
     "/rest/v1/rpc/my_listings",
     "/rest/v1/rpc/admin_listings",
+    "/rest/v1/rpc/admin_save_listing",
+    "/rest/v1/rpc/admin_save_site_content",
     "/rest/v1/rpc/listing_history",
   ]) {
     await send(`https://project.supabase.co${path}`, {
@@ -64,6 +66,8 @@ test("profile, Auth and private RPC requests use no-store; public directory reta
   await send(
     new URL("https://project.supabase.co/rest/v1/rpc/directory_listings"),
   )
+  assert.equal(requests.at(-1).init, undefined)
+  await send("https://project.supabase.co/rest/v1/rpc/get_site_content")
   assert.equal(requests.at(-1).init, undefined)
 })
 test("body limit rejects oversized streaming input without relying on Content-Length", async () => {

@@ -1,5 +1,7 @@
+import { useSiteContent } from "./SiteContent"
 import { useMemo, useState } from "react"
 import { CommunityButton, CommunityPage, Listing } from "./Community"
+import { mikvahTowns } from "./MikvahListings"
 
 type MikvahHomeProps = {
   listings: Listing[]
@@ -123,19 +125,22 @@ function MikvahHero({
   onFind: () => void
   onAdd: () => void
 }) {
+  const site = useSiteContent()
   return (
     <section className="mikvah-hero">
       <div className="container mikvah-hero__grid">
         <div className="mikvah-hero__copy">
-          <Eyebrow>MIKVAH DIRECTORY</Eyebrow>
+          <p className="mikvah-hero__dedication">
+            <span lang="he" dir="rtl">
+              טהרת המשפחה
+            </span>
+            <span>Taharas HaMishpacha · Catskills community mikvaos</span>
+          </p>
           <MikvahHeading level={1}>
-            Find a Mikvah
-            <br />
-            Near You
+            <span className="editable-copy">{site.mikvahHeroTitle}</span>
           </MikvahHeading>
-          <p className="mikvah-hero__description">
-            Discover local Mikvahs, find contact information, explore visiting
-            hours, and connect with trusted community locations.
+          <p className="mikvah-hero__description editable-copy">
+            {site.mikvahHeroSubtitle}
           </p>
           <div className="mikvah-actions">
             <CommunityButton className="mikvah-button" onClick={onFind}>
@@ -153,7 +158,7 @@ function MikvahHero({
             <span>
               <MikvahIcon name="info" size={15} />
             </span>
-            Community-submitted information, reviewed before publication.
+            Community-sourced details. Please confirm directly before visiting.
           </p>
         </div>
         <figure className="mikvah-hero__visual">
@@ -164,8 +169,8 @@ function MikvahHero({
             />
           </div>
           <figcaption>
-            <span>Thoughtfully gathered</span>
-            <strong>Community information, beautifully organized.</strong>
+            <span>Architecture & still water</span>
+            <strong>A quiet moment to plan your visit.</strong>
           </figcaption>
         </figure>
       </div>
@@ -190,7 +195,7 @@ function MikvahSearchPanel({
     }
     setLocationStatus("Requesting your location…")
     navigator.geolocation.getCurrentPosition(
-      position => {
+      (position) => {
         setLocationStatus("Location found. Showing nearby Mikvahs.")
         onNear([position.coords.longitude, position.coords.latitude])
       },
@@ -239,6 +244,25 @@ function MikvahSearchPanel({
               <MikvahIcon name="locate" size={17} /> Use My Location
             </CommunityButton>
           </form>
+          <div
+            className="mikvah-town-filters"
+            role="group"
+            aria-label="Browse Mikvahs by town"
+          >
+            <span>Browse by town</span>
+            {mikvahTowns.map((town) => (
+              <button
+                key={town}
+                type="button"
+                onClick={() => {
+                  setQuery(town)
+                  onSearch(town)
+                }}
+              >
+                {town}
+              </button>
+            ))}
+          </div>
           {locationStatus && (
             <p className="mikvah-location-status" role="status">
               {locationStatus}
@@ -311,20 +335,18 @@ function MikvahListingPreview({
         ) : (
           <div className="mikvah-listing-grid">
             {published.map((listing) => {
-              const hasContact = Boolean(
-                listing.data.contactPhone || listing.data.appointmentPhone,
-              )
+              const phone =
+                listing.data.contactPhone || listing.data.appointmentPhone
               return (
                 <article className="mikvah-listing-card" key={listing.id}>
                   <div className="mikvah-listing-card__information">
                     <div className="mikvah-listing-card__top">
-                      <span className="mikvah-card-icon">
-                        <MikvahIcon name="water" />
-                      </span>
-                      <span className="mikvah-contact-status">
-                        <i />
-                        {hasContact ? "Contact available" : "Details available"}
-                      </span>
+                      <span className="mikvah-town-badge">{listing.city}</span>
+                      {listing.data.sourceLabel && (
+                        <span className="mikvah-source-badge">
+                          {listing.data.sourceLabel}
+                        </span>
+                      )}
                     </div>
                     <MikvahHeading level={3}>{listing.name}</MikvahHeading>
                     <p className="mikvah-listing-card__city">
@@ -336,21 +358,32 @@ function MikvahListingPreview({
                         {listing.address}
                       </p>
                     )}
-                    {listing.data.season && (
-                      <dl className="mikvah-listing-card__season">
-                        <div>
-                          <dt>Operating season</dt>
-                          <dd>{listing.data.season}</dd>
-                        </div>
-                      </dl>
-                    )}
+                    <p className="mikvah-listing-card__phone">
+                      {phone ? (
+                        <a href={`tel:${phone.replace(/[^+\d]/g, "")}`}>
+                          {phone}
+                        </a>
+                      ) : (
+                        "Phone not listed · Check source details"
+                      )}
+                    </p>
+                    <dl className="mikvah-listing-card__season">
+                      <div>
+                        <dt>Operating season</dt>
+                        <dd>
+                          <span className="mikvah-season-badge">
+                            {listing.data.season || "Confirm seasonal opening"}
+                          </span>
+                        </dd>
+                      </div>
+                    </dl>
                   </div>
                   <dl className="mikvah-listing-card__appointment">
                     <div>
                       <dt>Appointment</dt>
                       <dd>
                         {!listing.data.appointmentRequired
-                          ? "Not provided"
+                          ? "Call to confirm"
                           : listing.data.appointmentRequired === "Yes"
                             ? "Required"
                             : listing.data.appointmentRequired === "No"
@@ -389,25 +422,27 @@ function MikvahListingPreview({
 const features = [
   {
     icon: "pin" as const,
-    title: "Locations & Directions",
-    description: "Find location details and directions to community Mikvahs.",
+    title: "Seasonal openings",
+    description:
+      "Catskills facilities may operate seasonally. Call ahead to confirm that the Mikvah is open during your stay.",
   },
   {
     icon: "clock" as const,
-    title: "Operating Hours",
+    title: "Erev Shabbos & Yom Tov",
     description:
-      "Review available summer, winter, Erev Shabbos, and Motzei Shabbos information.",
+      "Arrange your visit in advance with the attendant. Friday, Yom Tov, and Motzei Shabbos hours may differ from weekday hours.",
   },
   {
     icon: "calendar" as const,
-    title: "Appointments & Contacts",
+    title: "Speak with the attendant",
     description:
-      "See whether appointments are required and find approved contact details.",
+      "Use the listed appointment or contact number. Ask about arrival times and preparation facilities, and respect the attendant’s calling hours.",
   },
   {
     icon: "info" as const,
-    title: "Helpful Instructions",
-    description: "Read additional guidance shared by the facility.",
+    title: "Personal guidance",
+    description:
+      "For personal questions, speak privately with your Rav or Rebbetzin. The directory provides visiting information and does not replace their guidance.",
   },
 ]
 
@@ -418,10 +453,10 @@ function MikvahDetailsSection() {
         <div className="mikvah-section-heading mikvah-section-heading--center">
           <div>
             <Eyebrow>THOUGHTFULLY ORGANIZED</Eyebrow>
-            <MikvahHeading level={2}>
-              All the Details, in One Place
-            </MikvahHeading>
-            <p>Helpful information to make planning your visit easier.</p>
+            <MikvahHeading level={2}>Before Your Visit</MikvahHeading>
+            <p>
+              A little preparation helps keep every visit calm and unhurried.
+            </p>
           </div>
         </div>
         <div className="mikvah-feature-grid">
@@ -442,9 +477,18 @@ function MikvahDetailsSection() {
 
 function MikvahHowItWorks() {
   const steps = [
-    ["Search", "Enter your area to discover listed Mikvahs nearby."],
-    ["Explore", "Review location details, hours, and contact information."],
-    ["Connect", "Contact the facility when needed and plan your visit."],
+    [
+      "Find your location",
+      "Choose a town or search nearby. Check the address and the named directory source.",
+    ],
+    [
+      "Call ahead",
+      "Confirm opening hours, seasonal availability, and appointments with the attendant, especially before Shabbos or Yom Tov.",
+    ],
+    [
+      "Plan with care",
+      "Ask what to bring and where to enter. Allow time for preparation and follow the facility’s visiting instructions.",
+    ],
   ]
   return (
     <section className="mikvah-section mikvah-how">
@@ -550,9 +594,12 @@ export default function MikvahHomePage({
     else navigate("login", "mikvah")
   }
   const findMikvah = () =>
-    document
-      .getElementById("mikvah-search")
-      ?.scrollIntoView({ behavior: "smooth", block: "start" })
+    document.getElementById("mikvah-search")?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+      block: "start",
+    })
 
   return (
     <main className="mikvah-home">
