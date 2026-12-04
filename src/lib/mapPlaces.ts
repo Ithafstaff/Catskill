@@ -1,5 +1,5 @@
 import type { Listing } from "../Community"
-import { catskillsShuls, withSampleShulListings } from "../ShulListings.ts"
+import { catskillsShuls, withSourcedShulListings } from "../ShulListings.ts"
 import { parseCoordinates } from "./coordinates.ts"
 
 export type MapPlace = {
@@ -62,8 +62,8 @@ export function listingPlaces(listings: Listing[]): MapPlace[] {
       ]
     })
 }
-export function shulPlaces(listings: Listing[], includeSamples = true): MapPlace[] {
-  return listingPlaces(withSampleShulListings(listings, includeSamples))
+export function shulPlaces(listings: Listing[], includeSourced = true): MapPlace[] {
+  return listingPlaces(withSourcedShulListings(listings, includeSourced))
     .filter((place) => place.kind === "Shul")
     .map((place) => ({
       ...place,

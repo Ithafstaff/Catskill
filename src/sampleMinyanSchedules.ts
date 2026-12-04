@@ -1,22 +1,15 @@
 import type { MinyanSchedule } from "./MinyanSchedule"
 
 export const SAMPLE_SCHEDULE_NOTE = "Sample schedule — confirm with shul"
+export const SAMPLE_SHUL_ID = "sample"
 
-/** Illustrative recurring times, never a claim about a shul's actual services. */
-export function createSampleMinyanSchedules(
-  id: string,
-  variant = 0,
-): MinyanSchedule[] {
-  const times = [
-    ["07:00", "08:00", "13:45", "20:00", "06:15"],
-    ["07:30", "08:30", "17:30", "20:30", "06:45"],
-    ["07:00", "08:30", "13:45", "21:15", "06:15"],
-  ][variant % 3]
+/** Example entries displayed only on the Sample Shul reference page. */
+function createSampleMinyanSchedules(): MinyanSchedule[] {
   const entry = (
     key: string,
     changes: Partial<MinyanSchedule>,
   ): MinyanSchedule => ({
-    id: `sample-${id}-${key}`,
+    id: `sample-${key}`,
     prayerType: "Shacharis",
     customPrayerName: "",
     scheduleType: "weekly",
@@ -27,7 +20,7 @@ export function createSampleMinyanSchedules(
     timeType: "fixed",
     startTime: "",
     timeDescription: "",
-    notes: SAMPLE_SCHEDULE_NOTE,
+    notes: "",
     ...changes,
   })
   const shabbos = (
@@ -45,12 +38,11 @@ export function createSampleMinyanSchedules(
     })
 
   return [
-    entry("shacharis-early", { startTime: times[0] }),
-    entry("shacharis-late", { startTime: times[1] }),
+    entry("shacharis", { startTime: "07:00" }),
     entry("mincha", {
       prayerType: "Mincha",
       daysOfWeek: [0, 1, 2, 3, 4],
-      startTime: times[2],
+      startTime: "13:45",
     }),
     entry("mincha-shkiah", {
       prayerType: "Mincha",
@@ -61,12 +53,12 @@ export function createSampleMinyanSchedules(
     entry("maariv", {
       prayerType: "Maariv",
       daysOfWeek: [0, 1, 2, 3, 4],
-      startTime: times[3],
+      startTime: "20:00",
     }),
     entry("daf-yomi", {
       prayerType: "Other",
       customPrayerName: "Daf Yomi Shiur",
-      startTime: times[4],
+      startTime: "06:15",
     }),
     shabbos("friday-mincha", "Mincha", "Friday evening", "18:45"),
     shabbos("kabbalas-shabbos", "Kabbalas Shabbos", "Friday evening", "19:00"),
@@ -76,3 +68,5 @@ export function createSampleMinyanSchedules(
     shabbos("motzaei-maariv", "Maariv", "Motzaei Shabbos", "20:20"),
   ]
 }
+
+export const sampleMinyanSchedules = createSampleMinyanSchedules()

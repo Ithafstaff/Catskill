@@ -7,7 +7,7 @@ import {
 import {
   catskillsShuls,
   sourcedShulListing,
-  withSampleShulListings,
+  withSourcedShulListings,
 } from "../src/ShulListings.ts"
 import {
   defaultSiteContent,
@@ -28,7 +28,7 @@ const latest = {
   address: "Changed address",
 }
 
-test("all sourced shuls have complete editable addresses, attribution and original labeled schedules", () => {
+test("all sourced shuls have complete editable addresses and attribution with empty schedules", () => {
   for (const shul of catskillsShuls) {
     const item = sourcedShulListing(shul)
     for (const key of ["name", "address", "city", "state", "zip"])
@@ -36,7 +36,7 @@ test("all sourced shuls have complete editable addresses, attribution and origin
     assert.equal(item.data.externalId, shul.id)
     assert.equal(item.data.sourceUrl, shul.source)
     assert.equal(item.ownerId, null)
-    assert.deepEqual(item.primarySchedules, shul.sampleSchedules)
+    assert.deepEqual(item.primarySchedules, [])
   }
 })
 test("admin editors choose the latest private snapshot over public and sourced records", () => {
@@ -73,11 +73,11 @@ test("admin editors choose the latest private snapshot over public and sourced r
 })
 test("source identity suppresses duplicates after renaming or relocating a published shul", () => {
   const published = { ...latest, status: "Published" }
-  const directory = withSampleShulListings([published])
+  const directory = withSourcedShulListings([published])
   assert.equal(directory.length, catskillsShuls.length)
   assert(!directory.some((item) => item.id === sourced.id))
-  assert.deepEqual(withSampleShulListings([], false), [])
-  assert.deepEqual(withSampleShulListings([published], false), [published])
+  assert.deepEqual(withSourcedShulListings([], false), [])
+  assert.deepEqual(withSourcedShulListings([published], false), [published])
 })
 test("safe website defaults tolerate missing, malformed, oversized and unknown content", () => {
   for (const invalid of [null, [], undefined, 3])

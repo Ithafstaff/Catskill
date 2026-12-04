@@ -533,4 +533,114 @@ export async function adminDatabaseCases(
       )
     },
   )
+
+  await t.test("Minyan cleanup removes seeded times and preserves corrected schedules", async () => {
+    const seededShuls = (await publicItems()).filter(
+      (item) => item.data.sourceKey === "catskills-shuls",
+    )
+    assert.equal(seededShuls.length, 3)
+    const seed = seededShuls[0]
+    const corrected = {
+      ...seed.primarySchedules[0],
+      startTime: "08:15",
+      notes: "Confirmed with the shul",
+    }
+    const current = (
+      await as(admin, "select public.admin_listings() items")
+    )[0].items.find((item) => item.id === seed.id)
+    const edited = await adminSave(
+      {
+        ...current,
+        primarySchedules: [corrected, ...current.primarySchedules.slice(1)],
+        locations: [{
+          id: "annex",
+          name: "Annex",
+          type: "Beis Medrash",
+          address: "2 Main Street",
+          schedules: [current.primarySchedules[1]],
+        }],
+      },
+      current,
+    )
+    const demoVersionId = "b4e4d365-bbc8-41ea-9b71-d146b70533fa"
+    const demoScheduleId = "schedule-0b2c3eba-3c90-4466-98de-fecf33f6ee70"
+    const demoListingId = (
+      await db.query("insert into public.listings(type) values ('Shul') returning id")
+    ).rows[0].id
+    const newVersion = await db.query(
+      "insert into public.listing_versions(id,listing_id,version_number,name,address,city,state,postal_code) values ($1,$2,1,'Form-entered example','1 Main Street','Liberty','NY','12754')",
+      [demoVersionId, demoListingId],
+    )
+    assert.equal(newVersion.affectedRows, 1)
+    const demoLocationId = (
+      await db.query(
+        "insert into public.shul_locations(version_id,client_id,is_primary) values ($1,'primary',true) returning id",
+        [demoVersionId],
+      )
+    ).rows[0].id
+    const { id: _unused, ...scheduleDetails } = schedule
+    await db.query(
+      "insert into public.minyan_schedules(location_id,client_id,details) values ($1,$2,$3)",
+      [demoLocationId, demoScheduleId, JSON.stringify(scheduleDetails)],
+    )
+    await db.query("update public.listing_versions set status='approved' where id=$1", [demoVersionId])
+    await db.query(
+      "update public.listings set published_version_id=$1,visibility='published' where id=$2",
+      [demoVersionId, demoListingId],
+    )
+    const formListing = (
+      await as(admin, "select public.admin_listings() items")
+    )[0].items.find((item) => item.id === demoListingId)
+    const correctedFormSchedule = {
+      ...formListing.primarySchedules[0],
+      startTime: "08:15",
+    }
+    await adminSave({ ...formListing, primarySchedules: [correctedFormSchedule] }, formListing)
+
+    const migration = await readFile(
+      new URL(
+        "../supabase/migrations/202612050001_remove_sample_minyan_times.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    )
+    await db.exec(migration)
+    const published = await publicItems()
+    assert.deepEqual(
+      published.find((item) => item.id === demoListingId).primarySchedules,
+      [correctedFormSchedule],
+    )
+    assert.deepEqual(
+      (await db.query("select id from public.minyan_schedules where location_id=$1", [demoLocationId])).rows,
+      [],
+    )
+    for (const before of seededShuls) {
+      const after = published.find((item) => item.id === before.id)
+      assert.equal(after.name, before.name)
+      assert.equal(after.address, before.address)
+      assert.equal(after.data.scheduleSource, undefined)
+      assert.equal(after.visibility, "published")
+      if (before.id === seed.id) {
+        assert.equal(after.versionId, edited.versionId)
+        assert.notEqual(after.updatedAt, edited.updatedAt)
+        assert.deepEqual(after.primarySchedules, [corrected])
+        assert.deepEqual(after.locations[0].schedules, [])
+      } else {
+        assert.equal(after.versionId, before.versionId)
+        assert.deepEqual(after.primarySchedules, [])
+      }
+    }
+    assert.equal(
+      (await db.query(
+        "select count(*)::int n from public.minyan_schedules where details->>'notes' = 'Sample schedule — confirm with shul'",
+      )).rows[0].n,
+      0,
+    )
+    await assert.rejects(
+      db.query("update public.minyan_schedules set details = '{}' where client_id = $1", [corrected.id]),
+      /Submitted detail records cannot be edited/,
+    )
+    await db.exec(migration)
+    assert.deepEqual(await publicItems(), published)
+  })
 }

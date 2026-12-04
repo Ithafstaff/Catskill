@@ -1,6 +1,6 @@
 import type { Listing, User } from "../Community"
 import { catskillsMikvahListings } from "../MikvahListings.ts"
-import { withSampleShulListings } from "../ShulListings.ts"
+import { withSourcedShulListings } from "../ShulListings.ts"
 
 function sameRecord(a: Listing, b: Listing): boolean {
   return (
@@ -19,7 +19,7 @@ export function adminDirectoryListings(
   privateListings: Listing[],
   publicListings: Listing[],
 ): Listing[] {
-  const publicAndSourced = withSampleShulListings([
+  const publicAndSourced = withSourcedShulListings([
     ...publicListings,
     ...catskillsMikvahListings.filter(
       (item) => !publicListings.some((live) => sameRecord(item, live)),

@@ -35,7 +35,11 @@ import DirectoryExplorer from "./DirectoryExplorer"
 import { listingPlaces, shulPlaces } from "./lib/mapPlaces"
 import MikvahHomePage, { mikvahHeroImage } from "./MikvahHome"
 import { catskillsMikvahListings } from "./MikvahListings"
-import { createSampleMinyanSchedules } from "./sampleMinyanSchedules"
+import {
+  SAMPLE_SHUL_ID,
+  sampleMinyanSchedules,
+} from "./sampleMinyanSchedules"
+import { withoutLegacySampleSchedules } from "./lib/shulScheduleCleanup"
 import { formatMinyanSchedule, formatMinyanTime } from "./MinyanSchedule"
 import ShulManagementPage from "./ShulManagement"
 import useDafYomi from "./useDafYomi"
@@ -47,7 +51,7 @@ import {
 } from "./shabbos"
 import {
   catskillsShuls,
-  withSampleShulListings,
+  withSourcedShulListings,
   type SourcedShul,
 } from "./ShulListings"
 import ListingMedia from "./ListingMedia"
@@ -338,36 +342,6 @@ const SelectField = ({
     </span>
   </label>
 )
-
-const shuls = [
-  {
-    name: "Ahavas Torah",
-    address: "456 Cedar Street, Catskills, NY",
-    distance: "0.6 mi",
-    walk: "12 min walk",
-    next: "Mincha · 5:40 PM",
-    image:
-      "https://images.unsplash.com/photo-1584455897701-ed108e1e4eaa?auto=format&fit=crop&w=900&q=84",
-  },
-  {
-    name: "Bais Medrash",
-    address: "123 Maple Avenue, Catskills, NY",
-    distance: "0.4 mi",
-    walk: "8 min walk",
-    next: "Shacharis · 7:00 AM",
-    image:
-      "https://images.unsplash.com/photo-1638824191272-e62e1edba81c?auto=format&fit=crop&w=900&q=84",
-  },
-  {
-    name: "Kehillas Beis El",
-    address: "82 Orchard Lane, Catskills, NY",
-    distance: "0.9 mi",
-    walk: "18 min walk",
-    next: "Maariv · 8:15 PM",
-    image:
-      "https://images.unsplash.com/photo-1790090959826-5fc3ad41f35c?auto=format&fit=crop&w=900&q=84",
-  },
-]
 
 const openDirections = (address: string) => {
   window.open(
@@ -921,9 +895,9 @@ function HomePage({
   listings,
   schedulesLoading,
   schedulesError,
-  includeSamples,
+  includeSourced,
 }: {
-  includeSamples: boolean
+  includeSourced: boolean
   prayer: Prayer
   setPrayer: (value: Prayer) => void
   location: string
@@ -937,7 +911,7 @@ function HomePage({
   const site = useSiteContent()
   const dafYomi = useDafYomi()
   const shabbos = useShabbos()
-  const publicShuls = withSampleShulListings(listings, includeSamples)
+  const publicShuls = withSourcedShulListings(listings, includeSourced)
   const schedules = Object.fromEntries(
     ["Shacharis", "Mincha", "Maariv"].map((prayer) => [
       prayer,
@@ -976,9 +950,7 @@ function HomePage({
                 listingId: item.id,
                 address: location.address,
                 distance: item.city,
-                status: schedule.notes?.includes("Sample schedule")
-                  ? "Sample"
-                  : "Published",
+                status: "Published",
               })),
           ),
         ),
@@ -1077,8 +1049,7 @@ function HomePage({
               View All Minyanim <Icon name="arrow" />
             </Button>
             <small>
-              Please confirm current times with the shul. Schedules marked
-              Sample are illustrative.
+              Please confirm current times with the shul.
             </small>
           </div>
         </div>
@@ -1121,13 +1092,7 @@ function HomePage({
           </div>
           <div className="shabbos-schedule">
             <div className="shabbos-schedule__head">
-              <span>
-                {featuredShabbos?.services.some((service) =>
-                  service.notes.includes("Sample schedule"),
-                )
-                  ? "SAMPLE SCHEDULE · CONFIRM WITH SHUL"
-                  : "PARTICIPATING SHUL"}
-              </span>
+              <span>PARTICIPATING SHUL</span>
               <strong>{featuredShabbos?.name || "Community schedules"}</strong>
             </div>
             {featuredShabbos ? (
@@ -1355,17 +1320,17 @@ function FindPage({
   listings,
   navigate,
   initialOrigin,
-  includeSamples,
+  includeSourced,
 }: {
-  includeSamples: boolean
+  includeSourced: boolean
   initialOrigin?: [number, number] | null
   listings: Listing[]
   navigate: (page: Page, anchor?: string) => void
 }) {
   const [prayerFilter, setPrayerFilter] = useState("")
   const places = useMemo(
-    () => shulPlaces(listings, includeSamples),
-    [listings, includeSamples],
+    () => shulPlaces(listings, includeSourced),
+    [listings, includeSourced],
   )
   return (
     <main className="find-map-page">
@@ -1411,15 +1376,15 @@ function FindPage({
 function ShulsPage({
   listings,
   navigate,
-  includeSamples,
+  includeSourced,
 }: {
-  includeSamples: boolean
+  includeSourced: boolean
   listings: Listing[]
   navigate: (page: Page, anchor?: string) => void
 }) {
   const places = useMemo(
-    () => shulPlaces(listings, includeSamples),
-    [listings, includeSamples],
+    () => shulPlaces(listings, includeSourced),
+    [listings, includeSourced],
   )
   return (
     <main className="shuls-directory">
@@ -1434,13 +1399,18 @@ function ShulsPage({
             </div>
             <p>Browse minyan schedules, get directions, and plan your visit.</p>
           </div>
-          <Button
-            variant="secondary"
-            icon="plus"
-            onClick={() => navigate("shul-form")}
-          >
-            Register a Shul
-          </Button>
+          <div>
+            <Button
+              variant="secondary"
+              icon="plus"
+              onClick={() => navigate("shul-form")}
+            >
+              Register a Shul
+            </Button>
+            <TextLink onClick={() => navigate("shul", SAMPLE_SHUL_ID)}>
+              View Sample Shul
+            </TextLink>
+          </div>
         </div>
       </section>
       <div className="container shuls-directory__content">
@@ -1458,12 +1428,10 @@ function ShulPage({
   navigate,
   listing,
   realShul,
-  sampleShul,
 }: {
   navigate: (page: Page, anchor?: string) => void
   listing?: Listing
   realShul?: SourcedShul
-  sampleShul?: typeof shuls[number]
 }) {
   if (realShul && !listing) {
     return (
@@ -1525,39 +1493,7 @@ function ShulPage({
               </p>
             </div>
             <div className="sourced-shul-detail__information">
-              <section
-                className="sample-minyan-section"
-                aria-label="Sample Minyan Schedule"
-              >
-                <span className="sample-schedule-badge">
-                  Sample · Confirm with shul
-                </span>
-                <Heading level={2}>
-                  Sample Minyan Schedule (Confirm with Shul)
-                </Heading>
-                <p>
-                  Illustrative times only; these are not supplied by the shul or
-                  calculated for this week.
-                </p>
-                {["weekly", "shabbos"].map((type) => (
-                  <div key={type}>
-                    <h3>
-                      {type === "weekly"
-                        ? "Weekday services & learning"
-                        : "Shabbos services"}
-                    </h3>
-                    <ul>
-                      {realShul.sampleSchedules
-                        .filter((schedule) => schedule.scheduleType === type)
-                        .map((schedule) => (
-                          <li key={schedule.id}>
-                            {formatMinyanSchedule(schedule)}
-                          </li>
-                        ))}
-                    </ul>
-                  </div>
-                ))}
-              </section>
+              <p>Minyan times have not been published for this shul yet.</p>
               <Heading level={2}>Plan your visit</Heading>
               <p>
                 Prayer schedules and availability can change. Please confirm
@@ -1770,27 +1706,20 @@ function ShulPage({
       </main>
     )
   }
-  if (!sampleShul)
-    return (
-      <main className="portal-page">
-        <h1>Shul unavailable</h1>
-        <p>This shul is not currently published.</p>
-        <Button onClick={() => navigate("shuls")}>Back to shuls</Button>
-      </main>
-    )
-  const today = createSampleMinyanSchedules(sampleShul.name)
-    .filter(
-      (schedule) =>
-        schedule.scheduleType === "weekly" && schedule.timeType === "fixed",
-    )
-    .map((schedule) => ({
-      time: formatMinyanTime(schedule.startTime),
-      prayer:
-        schedule.prayerType === "Other"
-          ? schedule.customPrayerName
-          : schedule.prayerType,
-    }))
-  const [samplePrayer, sampleTime] = sampleShul.next.split(" · ")
+  return (
+    <main className="portal-page">
+      <h1>Shul unavailable</h1>
+      <p>This shul is not currently published.</p>
+      <Button onClick={() => navigate("shuls")}>Back to shuls</Button>
+    </main>
+  )
+}
+
+function SampleShulPage({
+  navigate,
+}: {
+  navigate: (page: Page, anchor?: string) => void
+}) {
   return (
     <main>
       <section className="detail-hero">
@@ -1800,103 +1729,33 @@ function ShulPage({
           </button>
           <div className="detail-hero__main">
             <div>
-              <p className="eyebrow">SAMPLE SHUL PROFILE</p>
-              <Heading level={1}>{sampleShul.name}</Heading>
+              <Heading level={1}>Sample Shul</Heading>
               <p className="detail-address">
-                <Icon name="pin" />
-                {sampleShul.address}
+                This fictional listing shows how to format a shul's Minyan times.
+                All times are examples for reference only.
               </p>
-              <div className="detail-meta">
-                <span>{sampleShul.distance} away</span>
-                <span>{sampleShul.walk}</span>
-                <span>Sample profile</span>
-              </div>
-            </div>
-            <div>
-              <Button
-                icon="route"
-                onClick={() => openDirections(sampleShul.address)}
-              >
-                Get Directions
-              </Button>
             </div>
           </div>
         </div>
       </section>
-      <section className="section detail-content">
-        <div className="container detail-grid">
-          <div>
-            <SectionHeader
-              eyebrow="WEEKDAY SCHEDULE"
-              title="Weekday Minyanim & Learning"
-              description="Sample times · Please confirm with the shul."
-            />
-            <div className="timeline">
-              {today.map((item, index) => (
-                <div className="timeline__row" key={`${item.time}-${index}`}>
-                  <span>{item.time}</span>
-                  <div>
-                    <strong>{item.prayer}</strong>
-                    <small>
-                      {index === 0 ? "Main Beis Medrash" : "Main Sanctuary"}
-                    </small>
-                  </div>
-                  {index === 0 && <em>Sample</em>}
-                </div>
-              ))}
+      <section className="section">
+        <div className="container sample-minyan-section">
+          <Heading level={2}>Sample Minyan schedules</Heading>
+          {[
+            { type: "weekly", heading: "Weekday services & learning" },
+            { type: "shabbos", heading: "Shabbos services" },
+          ].map(({ type, heading }) => (
+            <div key={type}>
+              <Heading level={3}>{heading}</Heading>
+              <ul>
+                {sampleMinyanSchedules
+                  .filter((schedule) => schedule.scheduleType === type)
+                  .map((schedule) => (
+                    <li key={schedule.id}>{formatMinyanSchedule(schedule)}</li>
+                  ))}
+              </ul>
             </div>
-            <div className="detail-block">
-              <Heading level={2}>Shabbos Schedule</Heading>
-              <p>
-                Illustrative recurring times, not a schedule for this week.
-                Confirm all services with the shul before visiting.
-              </p>
-              <div className="simple-schedule">
-                <span>
-                  Friday Mincha <strong>6:45 PM</strong>
-                </span>
-                <span>
-                  Shabbos Shacharis <strong>8:30 AM</strong>
-                </span>
-                <span>
-                  Shabbos Mincha <strong>6:15 PM</strong>
-                </span>
-                <span>
-                  Maariv <strong>8:20 PM</strong>
-                </span>
-              </div>
-              <TextLink onClick={() => navigate("shabbos")}>
-                View complete Shabbos schedule
-              </TextLink>
-            </div>
-          </div>
-          <aside className="detail-aside">
-            <div>
-              <small>NEXT MINYAN · SAMPLE</small>
-              <strong>{samplePrayer}</strong>
-              <span>{sampleTime}</span>
-              <Button
-                icon="route"
-                onClick={() => openDirections(sampleShul.address)}
-              >
-                Directions
-              </Button>
-            </div>
-            <div>
-              <Heading level={3}>About</Heading>
-              <p>
-                This example profile illustrates how a shul listing and its
-                schedules can appear in the directory.
-              </p>
-            </div>
-            <div>
-              <Heading level={3}>Contact</Heading>
-              <p>
-                Contact information will be published after verification by the
-                shul.
-              </p>
-            </div>
-          </aside>
+          ))}
         </div>
       </section>
     </main>
@@ -1909,9 +1768,7 @@ function ShabbosPage({
   loading,
   error,
   onRetry,
-  includeSamples,
 }: {
-  includeSamples: boolean
   navigate: (page: Page, anchor?: string) => void
   listings: Listing[]
   loading: boolean
@@ -1920,9 +1777,7 @@ function ShabbosPage({
 }) {
   const site = useSiteContent()
   const calendar = useShabbos()
-  const rows = getPublishedShabbosRows(
-    withSampleShulListings(listings, includeSamples),
-  )
+  const rows = getPublishedShabbosRows(listings)
   return (
     <main className="shabbos-page">
       <section className="shabbos-hero">
@@ -1990,13 +1845,13 @@ function ShabbosPage({
           <SectionHeader
             eyebrow="NEIGHBORHOOD SCHEDULES"
             title="Participating Shuls"
-            description="Published recurring services and clearly labeled sample schedules. Sample times are illustrative and are not calculated for this week. Confirm all service times, seasonal changes, and local customs directly with the shul."
+            description="Confirm published service times, seasonal changes, and local customs directly with the shul."
           />
           {(loading || error) && (
             <p className="data-note" role="status">
               {loading
-                ? "Checking for published community schedules. Sample schedules remain available below."
-                : "Published schedules could not be refreshed. Sample schedules remain available; confirm directly with the shul."}
+                ? "Checking for published community schedules."
+                : "Published schedules could not be refreshed. Confirm times directly with the shul."}
               {error && (
                 <button className="text-link" onClick={onRetry}>
                   Retry schedules
@@ -2064,13 +1919,6 @@ function ShabbosPage({
                     <div className="shabbos-table__row" role="row" key={row.id}>
                       <span role="cell">
                         <strong>{row.name}</strong>
-                        {row.services.some((service) =>
-                          service.notes.includes("Sample schedule"),
-                        ) && (
-                          <span className="sample-schedule-badge">
-                            Sample · Confirm with shul
-                          </span>
-                        )}
                         <small>{row.address}</small>
                       </span>
                       {SHABBOS_PERIODS.map((period) => {
@@ -2326,9 +2174,9 @@ export default function App() {
         sequence !== requestSequence.current
       )
         return
-      setPublicListings(published)
+      setPublicListings(published.map(withoutLegacySampleSchedules))
       setDirectoryLoaded(true)
-      setListings(own)
+      setListings(own.map(withoutLegacySampleSchedules))
       setListingsIdentity(actor ? `${actor.id}:${actor.role}` : null)
       setBackendNotice("")
     } catch (error) {
@@ -2495,7 +2343,7 @@ export default function App() {
     if (page === "shuls")
       return (
         <ShulsPage
-          includeSamples={!directoryLoaded}
+          includeSourced={!directoryLoaded}
           listings={publicListings}
           navigate={navigate}
         />
@@ -2608,12 +2456,14 @@ export default function App() {
     if (page === "find")
       return (
         <FindPage
-          includeSamples={!directoryLoaded}
+          includeSourced={!directoryLoaded}
           initialOrigin={mapOrigin}
           listings={publicListings}
           navigate={navigate}
         />
       )
+    if (page === "shul" && selectedId === SAMPLE_SHUL_ID)
+      return <SampleShulPage navigate={navigate} />
     if (page === "shul")
       return (
         <ShulPage
@@ -2629,15 +2479,11 @@ export default function App() {
               ? undefined
               : catskillsShuls.find((item) => `real:${item.id}` === selectedId)
           }
-          sampleShul={shuls.find(
-            (item) => `sample:${item.name}` === selectedId,
-          )}
         />
       )
     if (page === "shabbos")
       return (
         <ShabbosPage
-          includeSamples={!directoryLoaded}
           navigate={navigate}
           listings={publicListings}
           loading={dataLoading}
@@ -2826,7 +2672,7 @@ export default function App() {
       )
     return (
       <HomePage
-        includeSamples={!directoryLoaded}
+        includeSourced={!directoryLoaded}
         prayer={prayer}
         setPrayer={setPrayer}
         location={location}
