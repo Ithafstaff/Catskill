@@ -2027,70 +2027,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   line-height: 1.7;
 }
 
-.additional-public-locations {
-  display: grid;
-  gap: 12px;
-}
-
-.additional-public-locations article {
-  min-height: 105px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 25px;
-  padding: 22px;
-  border: 1px solid var(--line);
-  background: var(--cream);
-}
-
-.additional-public-locations article > div {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-}
-
-.additional-public-locations strong {
-  color: var(--navy);
-  font-family: var(--font-serif);
-  font-size: 18px;
-}
-
-.additional-public-locations span {
-  color: var(--gold-deep);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-}
-
-.additional-public-locations p {
-  margin: 2px 0 0;
-  color: var(--slate);
-  font-size: 12px;
-}
-
-.additional-public-locations__times {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-
-.additional-public-locations__times b {
-  color: var(--navy);
-  font-size: 11px;
-}
-
-.additional-public-locations__times small {
-  display: block;
-  margin-top: 3px;
-  color: var(--muted);
-}
-
-.additional-public-locations__times p {
-  overflow-wrap: anywhere;
-}
-
 .shabbos-hero {
   padding: 92px 0;
   background: var(--navy);
@@ -4446,11 +4382,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
   .form-grid--2, .form-grid--address, .review dl {
     grid-template-columns: 1fr;
-  }
-
-  .additional-public-locations article {
-    align-items: flex-start;
-    flex-direction: column;
   }
 
   .minyan-schedule {

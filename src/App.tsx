@@ -40,7 +40,12 @@ import {
   sampleMinyanSchedules,
 } from "./sampleMinyanSchedules"
 import { withoutLegacySampleSchedules } from "./lib/shulScheduleCleanup"
-import { formatMinyanSchedule, formatMinyanTime } from "./MinyanSchedule"
+import {
+  formatMinyanSchedule,
+  formatMinyanTime,
+  type MinyanSchedule,
+} from "./MinyanSchedule"
+import ShulLocationSchedule from "./ShulLocationSchedule"
 import ShulManagementPage from "./ShulManagement"
 import useDafYomi from "./useDafYomi"
 import useShabbos from "./useShabbos"
@@ -1424,6 +1429,40 @@ function ShulsPage({
   )
 }
 
+function PublicShulLocation({
+  name,
+  type,
+  address,
+  directionsTarget = address,
+  schedules = [],
+}: {
+  name: string
+  type: string
+  address: string
+  directionsTarget?: string
+  schedules?: MinyanSchedule[]
+}) {
+  return (
+    <article className="public-shul-location">
+      <header className="public-shul-location__header">
+        <div>
+          <h3>{name}</h3>
+          {type && <p className="public-shul-location__type">{type}</p>}
+          <p className="public-shul-location__address">{address}</p>
+        </div>
+        <Button
+          variant="secondary"
+          icon="route"
+          onClick={() => openDirections(directionsTarget)}
+        >
+          View on Map
+        </Button>
+      </header>
+      {schedules.length > 0 && <ShulLocationSchedule schedules={schedules} />}
+    </article>
+  )
+}
+
 function ShulPage({
   navigate,
   listing,
@@ -1525,6 +1564,8 @@ function ShulPage({
   }
   if (listing?.status === "Published") {
     const data = listing.data
+    const primarySchedules = listing.primarySchedules ?? []
+    const additionalLocations = listing.locations ?? []
     return (
       <main className="shul-detail-page">
         <section className="detail-hero">
@@ -1601,71 +1642,27 @@ function ShulPage({
                 title="Minyan Locations & Schedules"
                 description="Prayer times and locations associated with this Shul."
               />
-              {listing.primarySchedules?.length || listing.locations?.length ? (
-                <div className="additional-public-locations">
-                  {(listing.primarySchedules || []).length > 0 && (
-                    <article>
-                      <div>
-                        <strong>Main Shul Location</strong>
-                        <span>Primary prayer location</span>
-                        <p>
-                          {listing.address}, {listing.city}, {listing.state}{" "}
-                          {listing.zip}
-                        </p>
-                        <div className="additional-public-locations__times">
-                          <b>Minyan times</b>
-                          {(listing.primarySchedules || []).map((schedule) => (
-                            <p key={schedule.id}>
-                              {formatMinyanSchedule(schedule)}
-                              {schedule.notes && (
-                                <small>{schedule.notes}</small>
-                              )}
-                            </p>
-                          ))}
-                        </div>
-                      </div>
-                      <Button
-                        variant="secondary"
-                        icon="route"
-                        onClick={() =>
-                          openDirections(
-                            listing.mapLocation ||
-                              `${listing.address}, ${listing.city}, ${listing.state}`,
-                          )
-                        }
-                      >
-                        View on Map
-                      </Button>
-                    </article>
+              {primarySchedules.length > 0 || additionalLocations.length > 0 ? (
+                <div className="public-shul-locations">
+                  {primarySchedules.length > 0 && (
+                    <PublicShulLocation
+                      name="Main Shul Location"
+                      type="Primary prayer location"
+                      address={`${listing.address}, ${listing.city}, ${listing.state} ${listing.zip}`}
+                      directionsTarget={
+                        listing.mapLocation || `${listing.address}, ${listing.city}, ${listing.state}`
+                      }
+                      schedules={primarySchedules}
+                    />
                   )}
-                  {(listing.locations || []).map((location) => (
-                    <article key={location.id}>
-                      <div>
-                        <strong>{location.name}</strong>
-                        <span>{location.type}</span>
-                        <p>{location.address}</p>
-                        {(location.schedules || []).length > 0 && (
-                          <div className="additional-public-locations__times">
-                            <b>Minyan times</b>
-                            {(location.schedules || []).map((schedule) => (
-                              <p key={schedule.id}>
-                                {formatMinyanSchedule(schedule)}
-                                {schedule.notes && (
-                                  <small>{schedule.notes}</small>
-                                )}
-                              </p>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                      <Button
-                        variant="secondary"
-                        icon="route"
-                        onClick={() => openDirections(location.address)}
-                      >
-                        View on Map
-                      </Button>
-                    </article>
+                  {additionalLocations.map((location) => (
+                    <PublicShulLocation
+                      key={location.id}
+                      name={location.name}
+                      type={location.type}
+                      address={location.address}
+                      schedules={location.schedules}
+                    />
                   ))}
                 </div>
               ) : (

@@ -584,6 +584,127 @@
   opacity: .65;
 }
 
+.public-shul-locations {
+  display: grid;
+  gap: 16px;
+}
+
+.public-shul-location {
+  min-width: 0;
+  padding: clamp(14px, 4vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--cream);
+  overflow-wrap: anywhere;
+}
+
+.public-shul-location__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 18px;
+}
+
+.public-shul-location__header > div {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+
+.public-shul-location__header h3 {
+  margin: 0;
+  color: var(--navy);
+  font: 600 clamp(20px, 4.5vw, 25px)/1.2 var(--font-serif);
+}
+
+.public-shul-location__type {
+  margin: 4px 0 0;
+  color: #77591f;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.public-shul-location__address {
+  margin: 7px 0 0;
+  color: var(--slate);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.shul-location-schedule {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.shul-location-schedule h4 {
+  margin: 0 0 10px;
+  color: var(--navy);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.shul-location-schedule__prayer + .shul-location-schedule__prayer {
+  margin-top: 14px;
+}
+
+.shul-location-schedule__prayer h5 {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--gold-pale);
+  color: var(--navy);
+  font: 600 16px/1.25 var(--font-serif);
+}
+
+.shul-location-schedule__recurrence {
+  padding-inline: 10px;
+}
+
+.shul-location-schedule__recurrence + .shul-location-schedule__recurrence {
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.shul-location-schedule__recurrence p {
+  margin: 0;
+  padding-top: 8px;
+  color: var(--slate);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.shul-location-schedule__recurrence ul {
+  margin: 3px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shul-location-schedule__recurrence li {
+  display: grid;
+  gap: 3px 10px;
+  padding-block: 7px;
+  color: var(--slate);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.shul-location-schedule__recurrence li + li {
+  border-top: 1px solid var(--line);
+}
+
+.shul-location-schedule__recurrence .shul-location-schedule__clock-row {
+  grid-template-columns: minmax(5rem, max-content) minmax(0, 1fr);
+  align-items: baseline;
+}
+
+.shul-location-schedule__recurrence :is(time, strong) {
+  color: var(--navy);
+  font-size: 14px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 1023px) {
   .shuls-directory {
     --shuls-map-height: 480px;
