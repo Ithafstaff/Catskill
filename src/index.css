@@ -4693,27 +4693,22 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 
 .mikvah-search-panel > div:first-child {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: end;
-  gap: 25px;
-  margin-bottom: 24px;
+  margin-bottom: 18px;
 }
 
 .mikvah-search-panel .mikvah-eyebrow {
-  grid-column: 1 / -1;
-  margin-bottom: -11px;
+  margin-bottom: 12px;
 }
 
 .mikvah-search-panel h2 {
   font-size: 30px;
 }
 
-.mikvah-search-panel > div > p:last-child {
-  margin: 0 0 4px;
+.mikvah-search-label {
+  grid-column: 1 / -1;
   color: var(--slate);
-  font-size: 14px;
-  text-align: right;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .mikvah-search-form {
@@ -4723,7 +4718,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 
 .mikvah-search-input {
-  height: 52px;
+  min-width: 0;
+  min-height: 52px;
   display: flex;
   align-items: center;
   gap: 11px;
@@ -4741,6 +4737,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 .mikvah-search-input input {
   width: 100%;
+  min-width: 0;
   border: 0;
   outline: 0;
   background: transparent;
@@ -4820,7 +4817,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 
 .mikvah-listing-card__season {
-  margin-top: 12px !important;
   border-bottom: 1px solid var(--mikvah-border);
 }
 
@@ -4895,6 +4891,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .mikvah-listing-card dl {
   margin: 0;
   border-top: 1px solid var(--mikvah-border);
+}
+
+.mikvah-listing-card .mikvah-listing-card__season {
+  margin-top: 12px;
 }
 
 .mikvah-listing-card dl div {
@@ -5161,136 +5161,283 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 
 @media (max-width: 760px) {
+  .mikvah-home,
+  .mikvah-home ~ .footer--mikvah {
+    --container: calc(100% - 32px);
+  }
+
+  .mikvah-home .container,
+  .mikvah-home ~ .footer--mikvah .container {
+    max-width: none;
+  }
+
+  .mikvah-home {
+    --mikvah-section-space: clamp(36px, 8vw, 56px);
+    --mikvah-panel-padding: clamp(16px, 4.5vw, 24px);
+  }
+
+  .mikvah-home .mikvah-eyebrow {
+    display: none;
+  }
+
   .mikvah-hero {
-    padding: 42px 0 76px;
+    padding: 24px 0 28px;
   }
 
   .mikvah-hero__grid,
   .mikvah-community__panel {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .mikvah-hero__grid {
-    gap: 32px;
+    gap: 20px;
   }
 
   .mikvah-hero h1 {
-    font-size: clamp(39px, 11vw, 48px);
+    font-size: clamp(34px, 9.75vw, 48px);
+    overflow-wrap: anywhere;
+  }
+
+  .mikvah-hero .mikvah-hero__dedication {
+    gap: 4px;
+    margin-bottom: 14px;
+  }
+
+  .mikvah-hero .mikvah-hero__dedication [lang="he"] {
+    font-size: 23px;
   }
 
   .mikvah-hero__description {
-    margin: 18px 0 23px;
-    font-size: 16px;
+    margin: 12px 0 16px;
+    font-size: 15px;
     line-height: 1.6;
   }
 
+  .mikvah-home .mikvah-actions {
+    gap: 8px;
+  }
+
+  .mikvah-home .mikvah-actions .button {
+    min-height: 46px;
+    padding-inline: 12px;
+  }
+
   .mikvah-reassurance {
-    margin-top: 19px;
+    margin-top: 12px;
     line-height: 1.5;
   }
 
+  .mikvah-reassurance > span {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+  }
+
   .mikvah-hero__visual {
-    max-width: 500px;
-    padding: 0 0 32px;
+    padding: 0;
   }
 
   .mikvah-hero__arch {
-    height: clamp(270px, 83vw, 390px);
+    height: clamp(178px, 54vw, 300px);
+    border-width: 6px;
+    border-top-left-radius: 50% 70%;
+    border-top-right-radius: 50% 70%;
   }
 
   .mikvah-hero__visual figcaption {
-    width: min(250px, 78%);
-    right: 0;
-    padding: 15px 17px;
+    display: none;
+  }
+
+  .mikvah-search-section {
+    margin-top: 16px;
+    scroll-margin-top: 12px;
   }
 
   .mikvah-search-panel {
-    padding: 25px 20px;
+    padding: var(--mikvah-panel-padding);
   }
 
-  .mikvah-search-panel > div:first-child,
-  .mikvah-search-form,
   .mikvah-listing-grid,
   .mikvah-feature-grid,
   .mikvah-steps {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .mikvah-search-panel > div > p:last-child {
-    text-align: left;
+  .mikvah-search-panel > div:first-child {
+    margin-bottom: 14px;
   }
 
-  .mikvah-search-panel h2 {
-    font-size: clamp(27px, 8vw, 32px);
+  .mikvah-search-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .mikvah-search-input {
+    grid-column: 1 / -1;
+    min-height: 48px;
+    padding-inline: 10px;
+    gap: 8px;
   }
 
   .mikvah-search-input input {
-    min-width: 0;
     font-size: 16px;
+  }
+
+  .mikvah-search-form .button {
+    min-height: 48px;
+    gap: 6px;
+    padding-inline: 8px;
+    font-size: 13px;
+    line-height: 1.35;
+    white-space: normal;
   }
 
   .mikvah-location-button {
     grid-column: auto;
     justify-self: stretch;
+    border-color: var(--mikvah-border);
+  }
+
+  .mikvah-home .mikvah-town-filters {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--mikvah-border);
+  }
+
+  .mikvah-home .mikvah-town-filters > span {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  .mikvah-home .mikvah-town-filters button {
+    padding-inline: 10px;
+    font-size: 12px;
   }
 
   .mikvah-section {
-    padding: 58px 0;
+    padding-block: var(--mikvah-section-space);
   }
 
   .mikvah-section-heading {
     align-items: flex-start;
     flex-direction: column;
-    gap: 19px;
-    margin-bottom: 27px;
-  }
-
-  .mikvah-listing-card {
-    min-height: 0;
-    grid-row: auto;
-    grid-template-rows: auto;
-    padding: 22px;
-  }
-
-  .mikvah-listing-card__top {
+    gap: 12px;
     margin-bottom: 18px;
   }
 
-  .mikvah-contact-status,
+  .mikvah-section-heading--center {
+    text-align: start;
+  }
+
+  .mikvah-section-heading p:last-child {
+    margin-top: 8px;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .mikvah-listing-grid {
+    gap: 12px;
+  }
+
+  .mikvah-listing-card {
+    display: flex;
+    min-height: 0;
+    grid-row: auto;
+    padding: var(--mikvah-panel-padding);
+  }
+
+  .mikvah-listing-card__top {
+    margin-bottom: 10px;
+  }
+
+  .mikvah-listing-card__top :is(.mikvah-town-badge, .mikvah-source-badge),
+  .mikvah-listing-card__season .mikvah-season-badge {
+    padding: 3px 7px;
+    font-size: 11px;
+  }
+
   .mikvah-listing-card__city,
   .mikvah-listing-card__address,
   .mikvah-listing-card dl div {
     font-size: 12px;
   }
 
+  .mikvah-listing-card__city {
+    margin: 8px 0 4px;
+  }
+
   .mikvah-listing-card__address {
     min-height: 0;
-    margin-bottom: 15px;
+    margin-bottom: 0;
+  }
+
+  .mikvah-listing-card .mikvah-listing-card__phone {
+    margin: 0 0 6px;
+  }
+
+  .mikvah-listing-card dl div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr);
+    align-items: center;
+    gap: 4px 8px;
+    min-height: 0;
+    padding-block: 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .mikvah-listing-card .mikvah-listing-card__season {
+    margin-top: 0;
+    border-bottom: 0;
+  }
+
+  .mikvah-listing-card .mikvah-listing-card__appointment {
+    border-top: 0;
+  }
+
+  .mikvah-listing-card__actions {
+    margin-top: 10px;
+  }
+
+  .mikvah-listing-card__actions .button {
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 8px;
+    font-size: 13px;
+    line-height: 1.35;
+    white-space: normal;
   }
 
   .mikvah-feature-grid {
-    gap: 13px;
+    gap: 10px;
   }
 
   .mikvah-feature-card {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    align-items: start;
+    gap: 4px 12px;
     min-height: 0;
-    padding: 22px;
+    padding: var(--mikvah-panel-padding);
   }
 
   .mikvah-feature-card > span {
-    margin-bottom: 18px;
+    grid-row: span 2;
+    width: 36px;
+    height: 36px;
+    margin: 0;
   }
 
   .mikvah-feature-card p {
-    margin-top: 9px;
+    margin: 0;
     font-size: 14px;
+    line-height: 1.6;
   }
 
   .mikvah-steps li {
     min-height: 0;
-    grid-template-columns: 55px 1fr;
-    gap: 13px;
-    padding: 23px 6px;
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 12px;
+    padding: 16px 0;
     border-right: 0;
     border-bottom: 1px solid var(--mikvah-border);
   }
@@ -5299,31 +5446,76 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
     border-bottom: 0;
   }
 
+  .mikvah-steps li > span {
+    font-size: 27px;
+  }
+
+  .mikvah-steps h3 {
+    margin-top: 0;
+  }
+
+  .mikvah-steps p {
+    margin-top: 6px;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .mikvah-community {
+    padding-block: 0 var(--mikvah-section-space);
+  }
+
   .mikvah-community__panel {
-    gap: 22px;
-    padding: 31px 24px;
+    gap: 10px;
+    padding: var(--mikvah-panel-padding);
+    background: var(--mikvah-light);
+  }
+
+  .mikvah-community__panel > div:last-child > p {
+    margin-bottom: 14px;
   }
 
   .mikvah-trust {
-    padding: 54px 0 64px;
+    padding: 0 0 var(--mikvah-section-space);
   }
 
   .mikvah-trust__inner {
-    grid-template-columns: 1fr;
-    gap: 17px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding-top: 20px;
+  }
+
+  .mikvah-trust__inner > span {
+    width: 36px;
+    height: 36px;
+  }
+
+  .mikvah-home ~ .footer--mikvah {
+    padding-top: 36px;
+  }
+
+  .mikvah-home ~ .footer--mikvah .footer__grid {
+    gap: 22px 16px;
+  }
+
+  .mikvah-home ~ .footer--mikvah .footer__grid > div:not(:first-child) {
+    gap: 0;
+  }
+
+  .mikvah-home ~ .footer--mikvah .footer__grid > div > button,
+  .mikvah-home ~ .footer--mikvah .footer__contact a {
+    min-height: 44px;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 379px) {
+  .mikvah-search-form {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 359px) {
-  .mikvah-listing-card__actions {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .mikvah-listing-card__actions .button,
-  .mikvah-actions .button {
-    width: 100%;
-  }
+  .mikvah-home .mikvah-actions .button { flex: 1 1 auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -7343,11 +7535,23 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 @media (max-width: 760px) {
   :root {
-    --header-height: 72px;
+    --header-height: 64px;
+  }
+
+  .header {
+    height: var(--header-height);
+    min-height: 0;
+    background: var(--cream);
+  }
+
+  .header--mikvah {
+    background: var(--mikvah-light);
   }
 
   .header__inner {
-    min-height: 68px;
+    width: calc(100% - 32px);
+    min-height: 0;
+    padding-block: 0;
     flex-wrap: nowrap;
     gap: 10px;
   }
@@ -7400,7 +7604,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
     display: none;
     gap: 4px;
     margin: 0;
-    padding: 12px 20px 18px;
+    padding: 12px 16px 18px;
     overflow-y: auto;
     border-bottom: 1px solid var(--line);
     background: var(--cream);
@@ -7503,7 +7707,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   }
 
   .mikvah-home h2 {
-    font-size: clamp(30px, 8.7vw, 38px);
+    font-size: clamp(26px, 7vw, 36px);
+    text-wrap: balance;
+  }
+
+  .mikvah-home .mikvah-search-panel h2,
+  .mikvah-home .mikvah-trust h2 {
+    font-size: clamp(24px, 6.2vw, 30px);
   }
 
   .mikvah-directory-page .directory-hero {

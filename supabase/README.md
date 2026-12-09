@@ -28,6 +28,7 @@ Apply in order to a fresh Supabase project, using its SQL Editor or the CLI:
 5. `migrations/202611130001_listing_cover_photos.sql`
 6. `migrations/202611180001_admin_edit_power.sql`
 7. `migrations/202612050001_remove_sample_minyan_times.sql`
+8. `migrations/202612050002_archive_test_shuls.sql`
 
 The admin editing migration is additive and repeatable. Apply it before deploying
 this frontend. It adds admin-only listing saves and website-content writes and retains
@@ -44,6 +45,10 @@ note are still present. It also clears the four form-entered examples using
 their version and schedule IDs. It keeps the shul listings, contacts,
 locations, and any real schedules. The Sample Shul reference lives under
 **Our Shuls**.
+
+The test-shul archive migration removes the three identified test profiles
+from public results. It checks their published versions, keeps their history,
+and records each archive in the review log.
 
 The directory becomes authoritative after a successful server read; static shul
 fallbacks then stop appearing. This prevents an archived sourced shul from

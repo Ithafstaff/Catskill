@@ -1,5 +1,5 @@
 import { useSiteContent } from "./SiteContent"
-import { useMemo, useState } from "react"
+import { useId, useMemo, useState } from "react"
 import { CommunityButton, CommunityPage, Listing } from "./Community"
 import { mikvahTowns } from "./MikvahListings"
 
@@ -95,12 +95,16 @@ const MikvahIcon = ({
 const MikvahHeading = ({
   level,
   children,
+  id,
+  tabIndex,
 }: {
   level: 1 | 2 | 3
   children: React.ReactNode
+  id?: string
+  tabIndex?: number
 }) => {
-  const Tag = `h${level}` as keyof React.JSX.IntrinsicElements
-  return <Tag>{children}</Tag>
+  const Tag = `h${level}` as const
+  return <Tag id={id} tabIndex={tabIndex}>{children}</Tag>
 }
 
 const Eyebrow = ({ children }: { children: React.ReactNode }) => (
@@ -165,7 +169,9 @@ function MikvahHero({
           <div className="mikvah-hero__arch">
             <img
               src={mikvahHeroImage}
-              alt="Stone arches reflected in a still, serene pool"
+              srcSet={`${mikvahHeroImage.replace("w=1200", "w=720")} 720w, ${mikvahHeroImage} 1200w`}
+              sizes="(max-width: 760px) calc(100vw - 32px), 48vw"
+              alt="Stone arches reflected in a still pool"
             />
           </div>
           <figcaption>
@@ -185,6 +191,7 @@ function MikvahSearchPanel({
   onNear: (coordinates: [number, number]) => void
   onSearch: (query: string) => void
 }) {
+  const searchInputId = useId()
   const [query, setQuery] = useState("")
   const [locationStatus, setLocationStatus] = useState("")
 
@@ -212,27 +219,32 @@ function MikvahSearchPanel({
         <div className="mikvah-search-panel">
           <div>
             <Eyebrow>SEARCH THE CATSKILLS</Eyebrow>
-            <MikvahHeading level={2}>
+            <MikvahHeading level={2} id="mikvah-search-heading" tabIndex={-1}>
               Find the Right Mikvah for You
             </MikvahHeading>
-            <p>Search by city, neighborhood, or ZIP code.</p>
           </div>
           <form
             className="mikvah-search-form"
+            role="search"
+            aria-labelledby="mikvah-search-heading"
             onSubmit={(event) => {
               event.preventDefault()
               onSearch(query.trim())
             }}
           >
-            <label className="mikvah-search-input">
-              <span className="sr-only">City, neighborhood, or ZIP code</span>
+            <label className="mikvah-search-label" htmlFor={searchInputId}>
+              City, neighborhood, or ZIP code
+            </label>
+            <div className="mikvah-search-input">
               <MikvahIcon name="pin" />
               <input
+                id={searchInputId}
+                type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Enter city, neighborhood, or ZIP code"
+                placeholder="e.g. Monticello or 12701"
               />
-            </label>
+            </div>
             <CommunityButton type="submit" className="mikvah-button">
               <MikvahIcon name="search" size={17} /> Search Mikvahs
             </CommunityButton>
@@ -501,10 +513,10 @@ function MikvahHowItWorks() {
             </MikvahHeading>
           </div>
         </div>
-        <ol className="mikvah-steps">
+        <ol className="mikvah-steps" role="list">
           {steps.map(([title, description], index) => (
             <li key={title}>
-              <span>{String(index + 1).padStart(2, "0")}</span>
+              <span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
               <div>
                 <MikvahHeading level={3}>{title}</MikvahHeading>
                 <p>{description}</p>
@@ -593,13 +605,17 @@ export default function MikvahHomePage({
     if (isLoggedIn) navigate("mikvah-form")
     else navigate("login", "mikvah")
   }
-  const findMikvah = () =>
+  const findMikvah = () => {
+    document.getElementById("mikvah-search-heading")?.focus({
+      preventScroll: true,
+    })
     document.getElementById("mikvah-search")?.scrollIntoView({
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
         ? "auto"
         : "smooth",
       block: "start",
     })
+  }
 
   return (
     <main className="mikvah-home">

@@ -33,6 +33,28 @@ function ShulScheduleDisclosure({ children }: { children: ReactNode }) {
   )
 }
 
+function ShulScheduleRow({ schedule }: { schedule: MinyanSchedule }) {
+  const { prayer, recurrence, time } = getMinyanScheduleParts(schedule)
+
+  return (
+    <li className="directory-schedule-row">
+      <span className="directory-schedule-row__prayer">{prayer}</span>
+      {recurrence && (
+        <>
+          <span className="directory-schedule-row__separator" aria-hidden="true">
+            {" · "}
+          </span>
+          <span className="directory-schedule-row__days">{recurrence}</span>
+        </>
+      )}
+      <span className="directory-schedule-row__separator" aria-hidden="true">
+        {" · "}
+      </span>
+      <span className="directory-schedule-row__time">{time}</span>
+    </li>
+  )
+}
+
 const localClock = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
   weekday: "short",
@@ -613,7 +635,7 @@ export default function DirectoryExplorer({
                   setQuery(event.target.value)
                   setSelected("")
                 }}
-                placeholder="Enter a shul name, town, or ZIP code"
+                placeholder="Name, town, or ZIP code"
               />
             </label>
             <button className="button button--primary" type="submit">
@@ -987,13 +1009,17 @@ export default function DirectoryExplorer({
                         {SAMPLE_SCHEDULE_NOTE}
                       </span>
                     )}
-                    <ul>
+                    <ul role={place.kind === "Shul" ? "list" : undefined}>
                       {place.schedules
                         .filter(matchesSchedule)
                         .map((schedule) => (
-                          <li key={schedule.id}>
-                            {formatMinyanSchedule(schedule)}
-                          </li>
+                          place.kind === "Shul" ? (
+                            <ShulScheduleRow key={schedule.id} schedule={schedule} />
+                          ) : (
+                            <li key={schedule.id}>
+                              {formatMinyanSchedule(schedule)}
+                            </li>
+                          )
                         ))}
                     </ul>
                   </ScheduleContent>

@@ -1399,7 +1399,7 @@ function ShulsPage({
             </div>
             <p>Browse minyan schedules, get directions, and plan your visit.</p>
           </div>
-          <div>
+          <div className="shuls-directory__actions">
             <Button
               variant="secondary"
               icon="plus"
@@ -1435,7 +1435,7 @@ function ShulPage({
 }) {
   if (realShul && !listing) {
     return (
-      <main>
+      <main className="shul-detail-page">
         <section className="detail-hero">
           <div className="container">
             <button className="back-link" onClick={() => navigate("shuls")}>
@@ -1526,7 +1526,7 @@ function ShulPage({
   if (listing?.status === "Published") {
     const data = listing.data
     return (
-      <main>
+      <main className="shul-detail-page">
         <section className="detail-hero">
           <div className="container">
             <button className="back-link" onClick={() => navigate("shuls")}>
@@ -1721,7 +1721,7 @@ function SampleShulPage({
   navigate: (page: Page, anchor?: string) => void
 }) {
   return (
-    <main>
+    <main className="shul-detail-page">
       <section className="detail-hero">
         <div className="container">
           <button className="back-link" onClick={() => navigate("shuls")}>
