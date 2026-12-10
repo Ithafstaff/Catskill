@@ -320,6 +320,14 @@ export default function DirectoryExplorer({
   const sampleCount = serviceResults.filter(({ schedule }) => isSampleSchedule(schedule)).length
   const allTimesAreSamples = sampleCount > 0 && sampleCount === scheduledCount
   const nextMinyan = serviceResults.find(({ isUpcomingMinyan }) => isUpcomingMinyan)
+  const resultsByPrayer = new Map<string | undefined, typeof serviceResults>()
+  for (const result of serviceResults) {
+    const prayerName = result.service?.prayer
+    const group = resultsByPrayer.get(prayerName)
+    if (group) group.push(result)
+    else resultsByPrayer.set(prayerName, [result])
+  }
+  const groupedServiceResults = Array.from(resultsByPrayer.values()).flat()
   const serviceNoun = prayer === "Daf Yomi"
     ? (scheduledCount === 1 ? "session" : "sessions")
     : ["Shacharis", "Mincha", "Maariv"].includes(prayer)
@@ -931,11 +939,12 @@ export default function DirectoryExplorer({
               </p>
             </div>
           )}
-          {findMode && serviceResults.map((result, index) => {
+          {findMode && groupedServiceResults.map((result, index) => {
             const { place, schedule, service, key, minutes, isUpcomingMinyan } = result
             const notes = getMinyanScheduleNotes(schedule)
             const startsService =
-              index === 0 || service?.prayer !== serviceResults[index - 1].service?.prayer
+              index === 0 ||
+              service?.prayer !== groupedServiceResults[index - 1].service?.prayer
             const isNext = nextMinyan === result
             const isSoon = !isNext && isUpcomingMinyan && minutes - localMinutes <= 30
             const [timeValue, meridiem] = Number.isFinite(minutes)
