@@ -11,6 +11,7 @@ import {
   getCommunityDate,
 } from "./communityDate.ts"
 import type { Listing } from "./Community"
+import { isVerifiedListing } from "./lib/listingVerification.ts"
 
 export const CANDLE_LIGHTING_MINUTES = 18
 export const SHABBOS_PERIODS = [
@@ -111,6 +112,7 @@ export interface ShabbosScheduleRow {
   id: string
   listingId: string
   name: string
+  verified: boolean
   address: string
   services: ShabbosService[]
 }
@@ -145,6 +147,7 @@ export function getPublishedShabbosRows(
           id: `${listing.id}:${place.id}`,
           listingId: listing.id,
           name: place.name,
+          verified: isVerifiedListing(listing),
           address: place.address,
           services: place.schedules.flatMap((schedule) => {
             if (

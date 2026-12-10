@@ -127,6 +127,10 @@ export function formatMinyanSchedule(schedule: MinyanSchedule): string {
   return [prayer, recurrence, time].filter(Boolean).join(" · ")
 }
 
+export function getMinyanScheduleNotes(schedule: MinyanSchedule | null): string {
+  return typeof schedule?.notes === "string" ? schedule.notes.trim() : ""
+}
+
 interface MinyanScheduleEditorProps {
   locationId: string
   locationLabel: string
@@ -510,13 +514,18 @@ export default function MinyanScheduleEditor({
               <span>Schedule Notes (optional)</span>
               <textarea
                 id={fieldId("notes")}
+                aria-describedby={`${fieldId("notes")}-help`}
                 value={schedule.notes || ""}
                 onChange={(event) =>
                   onChange(schedule.id, { notes: event.target.value })
                 }
-                placeholder="Example: Times change during winter. Please confirm with the Gabai."
+                placeholder="Example: Chanukah only, Wednesday and Thursday."
                 rows={3}
               />
+              <small id={`${fieldId("notes")}-help`}>
+                Notes appear with the published service. For a holiday-only
+                minyan, choose Yom Tov / Special as the schedule type.
+              </small>
             </label>
           </div>
         )

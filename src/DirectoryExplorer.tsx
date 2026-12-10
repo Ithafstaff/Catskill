@@ -12,10 +12,12 @@ import {
 import type { ReactNode } from "react"
 import AddressAutocomplete from "./AddressAutocomplete"
 import ListingMedia from "./ListingMedia"
+import ListingName from "./ListingName"
 import { geocodePublicAddress, type GeocodedPoint } from "./lib/geoapify"
 import { distanceMiles, type MapPlace } from "./lib/mapPlaces"
 import {
   formatMinyanSchedule,
+  getMinyanScheduleNotes,
   getMinyanScheduleParts,
   type MinyanSchedule,
 } from "./MinyanSchedule"
@@ -35,6 +37,7 @@ function ShulScheduleDisclosure({ children }: { children: ReactNode }) {
 
 function ShulScheduleRow({ schedule }: { schedule: MinyanSchedule }) {
   const { prayer, recurrence, time } = getMinyanScheduleParts(schedule)
+  const notes = getMinyanScheduleNotes(schedule)
 
   return (
     <li className="directory-schedule-row">
@@ -51,6 +54,9 @@ function ShulScheduleRow({ schedule }: { schedule: MinyanSchedule }) {
         {" · "}
       </span>
       <span className="directory-schedule-row__time">{time}</span>
+      {notes && notes !== SAMPLE_SCHEDULE_NOTE && (
+        <small className="directory-schedule-row__note">{notes}</small>
+      )}
     </li>
   )
 }
@@ -86,7 +92,7 @@ function fixedMinutes(schedule: MinyanSchedule | null) {
 }
 
 function isSampleSchedule(schedule: MinyanSchedule | null) {
-  return Boolean(schedule?.notes?.includes("Sample schedule"))
+  return getMinyanScheduleNotes(schedule).includes("Sample schedule")
 }
 
 export default function DirectoryExplorer({
@@ -95,6 +101,7 @@ export default function DirectoryExplorer({
   initialQuery = "",
   prayer = "",
   compact = false,
+  locationsOnly = false,
   initialOrigin = null,
   findMode = false,
   prayerControls,
@@ -107,13 +114,17 @@ export default function DirectoryExplorer({
   initialQuery?: string
   prayer?: string
   compact?: boolean
+  locationsOnly?: boolean
   findMode?: boolean
   prayerControls?: ReactNode
   shulsMode?: boolean
   townOptions?: string[]
 }) {
+  const isCompact = compact || locationsOnly
   const [points, setPoints] = useState<Record<string, GeocodedPoint | null>>({})
   const [query, setQuery] = useState(initialQuery)
+  const [findTown, setFindTown] = useState("")
+  const [shulService, setShulService] = useState("")
   const [area, setArea] = useState("")
   const [origin, setOrigin] = useState<[number, number] | null>(initialOrigin)
   const [radius, setRadius] = useState(initialOrigin ? "50" : "all")
@@ -190,6 +201,8 @@ export default function DirectoryExplorer({
     Number(clockParts.find((part) => part.type === "hour")?.value) * 60 +
     Number(clockParts.find((part) => part.type === "minute")?.value)
   const matchesSchedule = (schedule: MinyanSchedule) => {
+    if (shulService && getMinyanScheduleParts(schedule).prayer !== shulService)
+      return false
     if (
       prayer &&
       !(prayer === "Shabbos"
@@ -224,11 +237,12 @@ export default function DirectoryExplorer({
     }
     return true
   }
-  const normalizedQuery = (shulsMode ? query.trim() : query).toLowerCase()
+  const normalizedQuery = (shulsMode || findMode ? query.trim() : query).toLowerCase()
   const filtered = useMemo(
     () =>
       places
         .filter((place) => {
+          if (findTown && place.town?.toLowerCase() !== findTown) return false
           if (
             normalizedQuery &&
             !`${place.name} ${place.address}`
@@ -236,7 +250,7 @@ export default function DirectoryExplorer({
               .includes(normalizedQuery)
           )
             return false
-          if (!place.schedules.length) return !prayer && timeFilter === "any"
+          if (!place.schedules.length) return !prayer && !shulService && timeFilter === "any"
           return place.schedules.some(matchesSchedule)
         })
         .map((place) => {
@@ -265,6 +279,8 @@ export default function DirectoryExplorer({
       signature,
       points,
       normalizedQuery,
+      findTown,
+      shulService,
       prayer,
       origin,
       radius,
@@ -288,6 +304,7 @@ export default function DirectoryExplorer({
             return {
               place,
               schedule,
+              service: schedule ? getMinyanScheduleParts(schedule) : null,
               key: `${place.id}:${schedule?.id ?? "no-schedule"}`,
               minutes,
               isUpcomingMinyan,
@@ -404,6 +421,8 @@ export default function DirectoryExplorer({
   }
   const clearSearch = () => {
     setQuery("")
+    setFindTown("")
+    setShulService("")
     setArea("")
     setOrigin(null)
     setRadius("all")
@@ -412,14 +431,24 @@ export default function DirectoryExplorer({
     setNotice("")
   }
   const browseTowns = useMemo(() => {
-    if (!shulsMode) return townOptions
+    if (!shulsMode && !findMode) return townOptions
     const towns = new Map<string, string>()
     for (const { town } of places) {
       if (town) towns.set(town.toLowerCase(), town)
     }
     return [...towns.values()].sort((a, b) => a.localeCompare(b))
-  }, [places, shulsMode, townOptions])
-  const townFilters = browseTowns.length > 0 && (
+  }, [places, shulsMode, findMode, townOptions])
+  const shulServices = useMemo(() => {
+    if (!shulsMode) return []
+    const names = new Set<string>()
+    for (const place of places) {
+      for (const schedule of place.schedules) {
+        if (schedule.prayerType) names.add(getMinyanScheduleParts(schedule).prayer)
+      }
+    }
+    return [...names].sort((a, b) => a.localeCompare(b))
+  }, [places, shulsMode])
+  const townFilters = !findMode && browseTowns.length > 0 && (
     <div
       className={shulsMode ? "directory-town-filters" : "mikvah-town-filters"}
       role="group"
@@ -513,12 +542,23 @@ export default function DirectoryExplorer({
       />
     </label>
   )
+  const findAddressButton = (
+    <button
+      className="button directory-find-address"
+      type="button"
+      onClick={findAddress}
+      disabled={locating}
+    >
+      {shulsMode ? "Search address" : "Find nearby"}
+    </button>
+  )
   const addressSearch = (
     <>
       <AddressAutocomplete
         label="Search near an address"
         placeholder={findMode ? "Street address" : undefined}
         required={false}
+        action={findMode ? findAddressButton : undefined}
         value={area}
         onChange={(value) => {
           setArea(value)
@@ -531,23 +571,35 @@ export default function DirectoryExplorer({
           setReset((value) => value + 1)
         }}
       />
-      {(findMode || shulsMode) && (
-        <button
-          className="button directory-find-address"
-          type="button"
-          onClick={findAddress}
-          disabled={locating}
-        >
-          {shulsMode ? "Search address" : "Find nearby"}
-        </button>
-      )}
+      {shulsMode && findAddressButton}
     </>
   )
   const locationControls = (
     <>
       {findMode ? (
         <div className="directory-find-search-fields">
-          {listingSearch}
+          <div className="directory-find-lookup">
+            {listingSearch}
+            {browseTowns.length > 0 && (
+              <label className="directory-browse-filter">
+                Browse by town
+                <select
+                  value={findTown}
+                  data-filtered={findTown ? "true" : undefined}
+                  onChange={(event) => {
+                    setFindTown(event.target.value)
+                    setSelected("")
+                    if (listRef.current) listRef.current.scrollTop = 0
+                  }}
+                >
+                  <option value="">All towns</option>
+                  {browseTowns.map((town) => (
+                    <option key={town} value={town.toLowerCase()}>{town}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
           {addressSearch}
         </div>
       ) : addressSearch}
@@ -592,16 +644,18 @@ export default function DirectoryExplorer({
   return (
     <section
       className={`directory-explorer${
-        compact ? " directory-explorer--compact" : ""
+        isCompact ? " directory-explorer--compact" : ""
+      }${
+        locationsOnly ? " directory-explorer--locations-only" : ""
       }${
         shulsMode
           ? ` directory-explorer--shuls directory-explorer--${view}`
           : ""
       }`}
-      aria-label="Map and directory listings"
+      aria-label={locationsOnly ? "Shul locations map" : "Map and directory listings"}
     >
-      {!compact && shulsMode && (
-        <div className="directory-explorer__search">
+      {!isCompact && shulsMode && (
+        <div className="community-hero-panel directory-explorer__search">
           <h2>Find a Shul in the Catskills</h2>
           <form
             className="directory-search-form"
@@ -644,6 +698,24 @@ export default function DirectoryExplorer({
             {useLocationButton}
           </form>
           {townFilters}
+          {shulServices.length > 0 && (
+            <label className="directory-browse-filter">
+              Browse by service
+              <select
+                value={shulService}
+                onChange={(event) => {
+                  setShulService(event.target.value)
+                  setSelected("")
+                  if (listRef.current) listRef.current.scrollTop = 0
+                }}
+              >
+                <option value="">All services</option>
+                {shulServices.map((service) => (
+                  <option key={service} value={service}>{service}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <div className="directory-search-options">
             <button
               className="directory-location-toggle"
@@ -669,7 +741,7 @@ export default function DirectoryExplorer({
                 <path d="m6 9 6 6 6-6" />
               </svg>
             </button>
-            {(query || area || origin || radius !== "all") && (
+            {(query || shulService || area || origin || radius !== "all") && (
               <button
                 className="directory-clear-search"
                 type="button"
@@ -694,11 +766,11 @@ export default function DirectoryExplorer({
           )}
         </div>
       )}
-      {!compact && !shulsMode && (
+      {!isCompact && !shulsMode && (
         <div className="directory-explorer__search">
           {!findMode && listingSearch}
           {locationControls}
-          {(query || area || origin) && (
+          {(query || findTown || area || origin) && (
             <button
               className="button button--secondary"
               onClick={clearSearch}
@@ -708,7 +780,7 @@ export default function DirectoryExplorer({
           )}
         </div>
       )}
-      {!compact && !shulsMode && townFilters}
+      {!isCompact && !shulsMode && townFilters}
       {!shulsMode && notice && <p role="status">{notice}</p>}
       <div
         className={`directory-explorer__summary${findMode ? " directory-service-summary" : ""}`}
@@ -736,8 +808,10 @@ export default function DirectoryExplorer({
           onClick={() => {
             if (shulsMode) setView("map")
             if (findMode) mapRef.current?.scrollIntoView({ block: "nearest" })
+            if (locationsOnly) setSelected("")
             setReset((value) => value + 1)
           }}
+          disabled={locationsOnly && located.length === 0}
         >
           Show all pins
         </button>
@@ -769,7 +843,7 @@ export default function DirectoryExplorer({
       )}
       {shulsMode && view === "map" && filtered.length === 0 && (
         <p className="directory-empty-notice" role="status">
-          No matching shuls. Try another name, town, or ZIP code, or clear your search.
+          No matching shuls. Try another name, town, ZIP code, or service.
         </p>
       )}
       <div className="directory-explorer__layout">
@@ -781,11 +855,17 @@ export default function DirectoryExplorer({
               onSelect={setSelected}
               origin={origin}
               reset={reset}
+              cooperativeGestures={locationsOnly}
             />
           </Suspense>
-          {selectedPlace && (
+          {!locationsOnly && selectedPlace && (
             <div className="directory-map-selection">
-              <strong>{selectedPlace.name}</strong>
+              <strong>
+                <ListingName
+                  name={selectedPlace.name}
+                  verified={selectedPlace.verified}
+                />
+              </strong>
               <span>{selectedPlace.address}</span>
               {selectedPlace.kind === "Mikvah" && selectedPlace.phone && (
                 <a
@@ -796,7 +876,7 @@ export default function DirectoryExplorer({
                 </a>
               )}
               <div>
-                {!compact && (
+                {!isCompact && (
                   <button onClick={() => onOpen(selectedPlace)}>
                     View details
                   </button>
@@ -842,18 +922,20 @@ export default function DirectoryExplorer({
               </h3>
               <p>
                 {findMode
-                  ? "Try a different day, time, prayer, or distance."
+                  ? "Try a different town, day, time, prayer, or distance."
                   : prayer
                   ? "No schedules match these filters. Try Any day, another time, or All shuls."
                   : shulsMode
-                    ? "Try another name, town, or ZIP code, or clear your search."
+                    ? "Try another name, town, ZIP code, or service."
                     : "Try a wider distance or clear your search."}
               </p>
             </div>
           )}
-          {findMode && serviceResults.map((result) => {
-            const { place, schedule, key, minutes, isUpcomingMinyan } = result
-            const service = schedule ? getMinyanScheduleParts(schedule) : null
+          {findMode && serviceResults.map((result, index) => {
+            const { place, schedule, service, key, minutes, isUpcomingMinyan } = result
+            const notes = getMinyanScheduleNotes(schedule)
+            const startsService =
+              index === 0 || service?.prayer !== serviceResults[index - 1].service?.prayer
             const isNext = nextMinyan === result
             const isSoon = !isNext && isUpcomingMinyan && minutes - localMinutes <= 30
             const [timeValue, meridiem] = Number.isFinite(minutes)
@@ -861,67 +943,91 @@ export default function DirectoryExplorer({
               : [service?.time ?? "Confirm with shul"]
 
             return (
-              <article
-                key={key}
-                data-place-id={place.id}
-                className={`directory-service-card${selected === place.id ? " is-selected" : ""}${isNext ? " is-next" : ""}`}
-              >
-                <div className="directory-service-card__time">
-                  <span>{meridiem ? "Local time" : "Service time"}</span>
-                  <strong className={meridiem ? "is-fixed" : undefined}>
-                    {timeValue}{meridiem && <> <span>{meridiem}</span></>}
-                  </strong>
-                </div>
-                <div className="directory-service-card__body">
-                  <button
-                    className="directory-place-title"
-                    aria-pressed={selected === place.id}
-                    onClick={() => setSelected(place.id)}
-                  >
-                    {place.name}
-                  </button>
-                  <p>{place.address}</p>
-                  {service && (
-                    <div className="directory-service-card__service">
-                      <strong>{service.prayer}</strong>
-                      {service.recurrence && <span>{service.recurrence}</span>}
-                      {isNext && <span className="directory-service-card__status">Next minyan</span>}
-                      {isSoon && <span className="directory-service-card__status is-soon">Starting soon</span>}
-                      {!allTimesAreSamples && isSampleSchedule(schedule) && (
-                        <span className="directory-service-card__sample">Sample time</span>
-                      )}
-                    </div>
-                  )}
-                  <div className="directory-service-card__actions">
-                    {place.distance !== null && (
-                      <span className="directory-service-card__distance">
-                        {place.distance.toFixed(1)} mi away
-                      </span>
-                    )}
-                    <button type="button" className="directory-service-card__directions" onClick={() => directions(place)}>
-                      Directions
-                    </button>
-                    <ListingEditActions id={place.listingId} type={place.kind} compact />
-                    <button
-                      type="button"
-                      className="directory-service-card__details"
-                      aria-label={`View shul: ${place.name}`}
-                      onClick={() => onOpen(place)}
-                    >
-                      View Shul <span aria-hidden="true">→</span>
-                    </button>
+              <Fragment key={key}>
+                {startsService && (
+                  <h2 className="directory-service-heading">{service?.prayer ?? "Times not listed"}</h2>
+                )}
+                <article
+                  data-place-id={place.id}
+                  className={`directory-service-card${selected === place.id ? " is-selected" : ""}${isNext ? " is-next" : ""}`}
+                >
+                  <div className="directory-service-card__time">
+                    <span>{meridiem ? "Local time" : "Service time"}</span>
+                    <strong className={meridiem ? "is-fixed" : undefined}>
+                      {timeValue}{meridiem && <> <span>{meridiem}</span></>}
+                    </strong>
                   </div>
-                </div>
-              </article>
+                  <div className="directory-service-card__body">
+                    <button
+                      className="directory-place-title"
+                      aria-pressed={selected === place.id}
+                      onClick={() => setSelected(place.id)}
+                    >
+                      <ListingName name={place.name} verified={place.verified} />
+                    </button>
+                    <p>{place.address}</p>
+                    {service && (
+                      <div className="directory-service-card__service">
+                        <strong>{service.prayer}</strong>
+                        {service.recurrence && <span>{service.recurrence}</span>}
+                        {isNext && <span className="directory-service-card__status">Next minyan</span>}
+                        {isSoon && <span className="directory-service-card__status is-soon">Starting soon</span>}
+                        {!allTimesAreSamples && isSampleSchedule(schedule) && (
+                          <span className="directory-service-card__sample">Sample time</span>
+                        )}
+                      </div>
+                    )}
+                    {notes && notes !== SAMPLE_SCHEDULE_NOTE && (
+                      <p className="directory-service-card__note">{notes}</p>
+                    )}
+                    <div className="directory-service-card__actions">
+                      {place.distance !== null && (
+                        <span className="directory-service-card__distance">
+                          {place.distance.toFixed(1)} mi away
+                        </span>
+                      )}
+                      <button type="button" className="directory-service-card__directions" onClick={() => directions(place)}>
+                        Directions
+                      </button>
+                      <ListingEditActions id={place.listingId} type={place.kind} compact />
+                      <button
+                        type="button"
+                        className="directory-service-card__details"
+                        aria-label={`View shul: ${place.name}`}
+                        onClick={() => onOpen(place)}
+                      >
+                        View Shul <span aria-hidden="true">→</span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              </Fragment>
             )
           })}
-          {!findMode && filtered.map((place) => (
+          {locationsOnly && filtered.map((place) => (
+            <button
+              key={place.id}
+              type="button"
+              className="directory-location-row"
+              aria-pressed={selected === place.id}
+              disabled={!place.point}
+              onClick={() => setSelected((current) =>
+                current === place.id ? "" : place.id,
+              )}
+            >
+              <strong>
+                <ListingName name={place.name} verified={place.verified} />
+              </strong>
+              {place.address && <span>{place.address}</span>}
+            </button>
+          ))}
+          {!locationsOnly && !findMode && filtered.map((place) => (
             <article
               key={place.id}
               data-place-id={place.id}
               className={selected === place.id ? "is-selected" : undefined}
             >
-              {!compact &&
+              {!isCompact &&
                 (place.kind === "Shul" ||
                   place.coverPhotoPath ||
                   place.photoUrl) && (
@@ -945,7 +1051,7 @@ export default function DirectoryExplorer({
                   aria-pressed={selected === place.id}
                   onClick={() => setSelected(place.id)}
                 >
-                  {place.name}
+                  <ListingName name={place.name} verified={place.verified} />
                 </button>
                 <p>{place.address}</p>
                 {place.kind === "Mikvah" && (
@@ -1002,9 +1108,7 @@ export default function DirectoryExplorer({
                 </small>
                 {place.schedules.length > 0 ? (
                   <ScheduleContent>
-                    {place.schedules.some((schedule) =>
-                      schedule.notes?.includes("Sample schedule"),
-                    ) && (
+                    {place.schedules.some((schedule) => matchesSchedule(schedule) && isSampleSchedule(schedule)) && (
                       <span className="sample-schedule-badge">
                         {SAMPLE_SCHEDULE_NOTE}
                       </span>
@@ -1034,7 +1138,7 @@ export default function DirectoryExplorer({
                     type={place.kind}
                     compact
                   />
-                  {!compact && (
+                  {!isCompact && (
                     <button
                       onClick={() => onOpen(place)}
                     >

@@ -795,9 +795,16 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   font-weight: 600;
 }
 
-.schedule-row__shul span {
+.schedule-row__shul > span {
   color: var(--slate);
   font-size: 13px;
+}
+
+.schedule-row__note {
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid var(--gold);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .schedule-row__travel {
@@ -969,7 +976,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   gap: 8px;
 }
 
-.shabbos-schedule__head span, .shabbos-schedule > div > span {
+.shabbos-schedule__head > span, .shabbos-schedule > div > span {
   color: var(--gold-pale);
   font-size: 10px;
   letter-spacing: .14em;
@@ -1986,243 +1993,567 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   color: var(--navy);
 }
 
-.detail-aside > div {
-  padding: 28px;
+.detail-aside {
+  align-self: start;
+  padding: clamp(18px, 3vw, 28px);
   border: 1px solid var(--line);
-  border-bottom: 0;
-}
-
-.detail-aside > div:last-child {
-  border-bottom: 1px solid var(--line);
-}
-
-.detail-aside > div:first-child {
-  display: flex;
-  flex-direction: column;
-  border-top: 3px solid var(--gold);
+  border-radius: var(--radius-md);
   background: var(--cream);
 }
 
-.detail-aside > div:first-child small {
-  color: var(--gold-deep);
-  letter-spacing: .12em;
-}
-
-.detail-aside > div:first-child strong {
-  margin: 18px 0 3px;
-  color: var(--navy);
-  font-size: 16px;
-}
-
-.detail-aside > div:first-child > span {
-  margin-bottom: 21px;
-  color: var(--navy);
-  font-family: var(--font-serif);
-  font-size: 30px;
-}
-
 .detail-aside p {
+  margin: 6px 0 0;
   color: var(--slate);
-  font-size: 13px;
-  line-height: 1.7;
-}
-
-.shabbos-hero {
-  padding: 92px 0;
-  background: var(--navy);
-  color: rgba(255,255,255,.72);
-}
-
-.shabbos-hero__grid {
-  display: grid;
-  grid-template-columns: 1.15fr .75fr;
-  align-items: center;
-  gap: 150px;
-}
-
-.shabbos-hero .heading {
-  color: var(--white);
-}
-
-.shabbos-hero__grid > div:first-child > p:not(.eyebrow) {
-  max-width: 610px;
-  font-size: 18px;
-  line-height: 1.7;
-}
-
-.data-note--light {
-  color: rgba(255,255,255,.45);
-}
-
-.shabbos-hero__summary {
-  padding-left: 44px;
-  border-left: 1px solid var(--gold);
-  display: flex;
-  flex-direction: column;
-}
-
-.shabbos-hero__summary > span {
-  color: var(--gold);
-  font-size: 10px;
-  letter-spacing: .15em;
-}
-
-.shabbos-hero__summary > strong {
-  margin: 8px 0;
-  color: var(--white);
-  font-family: var(--font-serif);
-  font-size: 27px;
-}
-
-.shabbos-hero__summary > p {
+  font-size: 14px;
   line-height: 1.6;
-}
-
-.shabbos-hero__summary > div {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  margin-top: 15px;
-}
-
-.shabbos-hero__summary > div > span:last-child {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.shabbos-hero__summary small {
-  color: var(--gold-pale);
-  font-size: 9px;
-  letter-spacing: .12em;
-}
-
-.shabbos-hero__summary b {
-  color: var(--white);
-  font-family: var(--font-serif);
-  font-size: 21px;
-}
-
-.shabbos-table {
-  border-top: 1px solid var(--navy);
-  max-width: 100%;
-  overflow-x: auto;
-}
-
-.shabbos-table > [role="table"] {
-  min-width: 840px;
-}
-
-.shabbos-table__hint {
-  display: none;
-}
-
-.shabbos-table:focus-visible {
-  outline: 3px solid rgba(212,170,79,.7);
-  outline-offset: 3px;
-}
-
-.shabbos-table__head, .shabbos-table__row {
-  display: grid;
-  grid-template-columns: minmax(180px, 1.4fr) repeat(3, minmax(140px, 1fr)) 110px;
-  align-items: center;
-  gap: 14px;
-  padding: 15px 18px;
-}
-
-.shabbos-table__head {
-  background: var(--navy);
-  color: var(--white);
-  font-size: 9px;
-  font-weight: 650;
-  text-transform: uppercase;
-  letter-spacing: .08em;
-}
-
-.shabbos-table__row {
-  min-height: 92px;
-  border-bottom: 1px solid var(--line);
-}
-
-.shabbos-table__row > span {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  color: var(--navy);
-  font-size: 12px;
-}
-
-.shabbos-table__row > span:first-child strong {
-  font-size: 14px;
-}
-
-.shabbos-table__row small {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.shabbos-table__row .shabbos-table__services {
-  gap: 16px;
-  padding: 12px 0;
-  font-size: 14px;
   overflow-wrap: anywhere;
 }
 
-.shabbos-service {
+.listing-name-with-verification {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: .35em;
+  max-width: 100%;
+  text-align: start;
+}
+
+.listing-name-with-verification > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.listing-verification__icon {
+  flex: none;
+  width: clamp(16px, 1em, 22px);
+  height: clamp(16px, 1em, 22px);
+  margin-top: .16em;
+  color: var(--verification-ink, var(--warning));
+}
+
+.listing-verification__icon circle {
+  fill: var(--verification-surface, var(--gold-pale));
+}
+
+.listing-verification__icon path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+:is(.mikvah-home, .mikvah-directory-page, .mikvah-detail-page) {
+  --verification-ink: var(--mikvah-primary);
+  --verification-surface: var(--mikvah-blush);
+}
+
+.listing-detail-labels {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  line-height: 1.5;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 
-.shabbos-period-label {
-  display: none;
+.listing-verification {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 6px;
+  border-radius: 20px;
+  background: var(--verification-surface, var(--gold-pale));
+  color: var(--verification-ink, var(--warning));
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
 }
 
-.shabbos-not-published {
+.listing-verification .listing-verification__icon {
+  margin-top: 0;
+}
+
+.community-hero {
+  border-bottom: 1px solid var(--line);
+  background: var(--warm);
+}
+
+.community-hero__intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding-block: clamp(24px, 3.1vw, 44px) clamp(32px, 4.1vw, 58px);
+}
+
+.community-hero__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+}
+
+.community-hero__title .heading {
+  font-size: clamp(40px, 4.25vw, 62px);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -.035em;
+}
+
+.community-hero__detail {
+  padding-inline-start: 20px;
+  border-inline-start: 1px solid var(--gold);
+  color: var(--warning);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.community-hero__detail [lang="he"] {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.community-hero__description {
+  margin: 14px 0 0;
+  color: var(--slate);
+  line-height: 1.6;
+}
+
+.community-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.community-hero__actions .button {
+  border-color: var(--line);
+}
+
+.community-hero__actions .button:hover {
+  border-color: var(--gold-deep);
+}
+
+.community-hero__actions .text-link {
+  min-height: 44px;
+}
+
+.community-hero-followup {
+  position: relative;
+  margin-top: -24px;
+}
+
+.community-hero-panel {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--white);
+}
+
+.shabbos-hero-date {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+
+.shabbos-hero-date > span {
+  color: var(--warning);
+}
+
+.shabbos-calendar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
   color: var(--slate);
 }
 
+.shabbos-calendar > div {
+  padding: clamp(16px, 2.3vw, 30px) clamp(16px, 3vw, 36px);
+  overflow-wrap: anywhere;
+}
+
+.shabbos-calendar__candle {
+  border-inline-end: 1px solid var(--line);
+}
+
+.shabbos-calendar dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--warning);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.shabbos-calendar dd {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.shabbos-calendar .shabbos-calendar__time,
+.shabbos-calendar .shabbos-calendar__reading {
+  margin-bottom: 6px;
+  color: var(--navy);
+  font-family: var(--font-serif);
+  font-weight: 600;
+  letter-spacing: -.025em;
+  line-height: 1.15;
+}
+
+.shabbos-calendar .shabbos-calendar__time {
+  font-size: clamp(32px, 2.85vw, 42px);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.shabbos-calendar .shabbos-calendar__reading {
+  font-size: clamp(22px, 2.25vw, 30px);
+}
+
+.shabbos-schedules {
+  padding-block: clamp(36px, 5vw, 68px);
+}
+
+.shabbos-schedules__header {
+  margin-bottom: 20px;
+}
+
+.shabbos-schedules__header .heading {
+  font-size: clamp(30px, 3.6vw, 42px);
+}
+
+.shabbos-schedules__header p,
+.shabbos-schedules__status {
+  margin: 8px 0 0;
+  color: var(--slate);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.shabbos-schedules__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 14px;
+  margin-bottom: 16px;
+}
+
+.shabbos-filter {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  width: fit-content;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0 0 20px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--white);
+}
+
+.shabbos-filter label {
+  position: relative;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.shabbos-filter label > span {
+  display: flex;
+  min-height: 44px;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--navy);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.shabbos-filter label:hover > span {
+  background: var(--warm);
+}
+
+.shabbos-filter input:checked + span {
+  background: var(--navy);
+  color: var(--white);
+}
+
+.shabbos-filter input:focus-visible + span {
+  outline: 2px solid var(--warning);
+  outline-offset: 2px;
+}
+
+.shabbos-cards {
+  display: grid;
+  gap: 16px;
+}
+
+.shabbos-card {
+  --shabbos-card-padding: clamp(16px, 2.2vw, 26px);
+  min-width: 0;
+  border: 1px solid var(--line-dark);
+  border-radius: var(--radius-lg);
+  background: var(--white);
+  overflow-wrap: anywhere;
+}
+
+.shabbos-card__identity {
+  padding: var(--shabbos-card-padding);
+}
+
+.shabbos-card__identity h3 {
+  margin: 0;
+  color: var(--navy);
+  font-size: clamp(18px, 2vw, 22px);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.shabbos-card__identity p {
+  margin: 4px 0 0;
+  color: var(--slate);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.shabbos-card__periods {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-inline: var(--shabbos-card-padding);
+  border-block: 1px solid var(--line);
+}
+
+.shabbos-card__periods[data-single-period="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.shabbos-period {
+  min-width: 0;
+  padding-block: 14px;
+}
+
+.shabbos-period + .shabbos-period {
+  padding-inline-start: var(--shabbos-card-padding);
+  border-inline-start: 1px solid var(--line);
+}
+
+.shabbos-period:not(:last-child) {
+  padding-inline-end: var(--shabbos-card-padding);
+}
+
+.shabbos-period h4 {
+  margin: 0 0 9px;
+  color: var(--warning);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.shabbos-period__services {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shabbos-service {
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.shabbos-service__time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1px 10px;
+}
+
+.shabbos-service__time strong {
+  color: var(--navy);
+  font-weight: 650;
+}
+
+.shabbos-service p,
+.shabbos-period__empty {
+  margin: 0;
+  color: var(--slate);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.shabbos-service p {
+  margin-top: 2px;
+}
+
+.shabbos-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  padding: 10px var(--shabbos-card-padding);
+}
+
+.shabbos-card__actions .button {
+  min-height: 44px;
+  padding-inline: 14px;
+}
+
+.shabbos-card__actions .inline-link {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  align-items: center;
+}
+
 .shabbos-empty {
-  padding: 32px;
+  padding: clamp(16px, 3vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
   background: var(--sage);
 }
 
 .shabbos-empty p {
   max-width: 65ch;
-  margin: 12px 0 24px;
-  line-height: 1.7;
+  margin: 12px 0 20px;
+  line-height: 1.6;
 }
 
-.shabbos-page .data-note--light {
-  color: rgba(255,255,255,.75);
-  line-height: 1.8;
-}
-
-:is(.shabbos-page, .shabbos-feature) .data-note a {
+.shabbos-feature .data-note a,
+.shabbos-reminder__source a {
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .shabbos-reminder {
-  margin-top: 60px;
-  padding: 34px 40px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 60px;
+  gap: 14px 32px;
+  margin-top: clamp(24px, 4vw, 48px);
+  padding: clamp(18px, 3vw, 32px);
   border: 1px solid var(--line);
+  border-radius: var(--radius-md);
   background: var(--warm);
 }
 
 .shabbos-reminder p {
-  max-width: 800px;
-  margin-bottom: 0;
+  max-width: 72ch;
+  margin: 8px 0 0;
   color: var(--slate);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.shabbos-reminder .shabbos-reminder__source {
   font-size: 13px;
-  line-height: 1.7;
+}
+
+@media (max-width: 760px) {
+  .community-hero__intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .community-hero__title {
+    display: grid;
+    justify-items: start;
+  }
+
+  .community-hero__title .heading {
+    font-size: clamp(36px, 8vw, 44px);
+  }
+
+  .community-hero__detail {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+    font-size: 14px;
+  }
+
+  .community-hero__detail [lang="he"] {
+    font-size: 18px;
+  }
+
+  .community-hero__description {
+    margin-top: 8px;
+    font-size: 14px;
+  }
+
+  .community-hero__actions .button {
+    min-height: 44px;
+    padding-inline: 12px;
+  }
+
+  .community-hero-followup {
+    margin-top: -12px;
+  }
+}
+
+@media (max-width: 620px) {
+  .shabbos-calendar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .shabbos-calendar__candle {
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .shabbos-filter {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .shabbos-filter label > span {
+    padding-inline: 8px;
+  }
+
+  .shabbos-card__periods {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .shabbos-period {
+    display: grid;
+    grid-template-columns: minmax(0, 90px) minmax(0, 1fr);
+    align-items: baseline;
+    gap: 12px;
+    padding-block: 12px;
+  }
+
+  .shabbos-period + .shabbos-period {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .shabbos-period:not(:last-child) {
+    padding-inline-end: 0;
+  }
+
+  .shabbos-period h4 {
+    margin: 0;
+  }
+
+  .shabbos-card__actions .button {
+    flex: 1 1 auto;
+  }
+
+  .shabbos-reminder {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 .modal-backdrop {
@@ -6172,7 +6503,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
     grid-area: actions;
   }
 
-  .shabbos-feature__grid, .shabbos-hero__grid, .detail-grid, .public-detail__grid {
+  .shabbos-feature__grid, .detail-grid, .public-detail__grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 44px;
   }
@@ -6225,61 +6556,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
   .map {
     min-height: 420px;
-  }
-
-  .shabbos-hero__summary {
-    padding: 30px 0 0;
-    border-left: 0;
-    border-top: 1px solid var(--gold);
-  }
-
-  .shabbos-table {
-    overflow-x: auto;
-  }
-
-  .shabbos-table__head, .shabbos-table__row {
-    min-width: 0;
-  }
-
-  .shabbos-table > [role="table"] {
-    min-width: 0;
-  }
-
-  .shabbos-table__head {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .shabbos-table__row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
-    padding: 24px 0;
-  }
-
-  .shabbos-table__row > span:first-child strong {
-    font-size: 18px;
-  }
-
-  .shabbos-table__row .shabbos-table__services {
-    padding: 0;
-    gap: 8px;
-  }
-
-  .shabbos-period-label {
-    display: block;
-    color: var(--slate);
-    font-size: 13px;
-    font-weight: 600;
-  }
-
-  .shabbos-reminder {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 20px;
   }
 }
 
@@ -6531,7 +6807,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
     line-height: 1.25;
   }
 
-  .schedule-section .schedule-row__shul span {
+  .schedule-section .schedule-row__shul > span {
     color: rgba(255, 255, 255, .76);
     font-size: 12px;
     line-height: 1.4;
@@ -6765,29 +7041,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
   .simple-schedule {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .shabbos-hero {
-    padding: 72px 0;
-  }
-
-  .shabbos-hero__grid {
-    gap: 30px;
-  }
-
-  .shabbos-table__hint {
-    display: none;
-    margin: 0 0 12px;
-    color: var(--slate);
-    font-size: 12px;
-  }
-
-  .shabbos-table__head, .shabbos-table__row {
-    min-width: 0;
-  }
-
-  .shabbos-reminder {
-    padding: 26px;
   }
 
   .modal {

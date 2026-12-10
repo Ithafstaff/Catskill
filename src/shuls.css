@@ -15,84 +15,7 @@
   color: var(--navy);
 }
 
-.shuls-directory .container {
-  width: min(1280px, calc(100% - 64px));
-}
-
-.shuls-directory__hero {
-  border-bottom: 1px solid var(--shuls-border);
-  background: var(--shuls-tint);
-}
-
-.shuls-directory__intro {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding-block: 44px 58px;
-}
-
-.shuls-directory__title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 20px;
-}
-
-.shuls-directory__title h1 {
-  margin: 0;
-  color: var(--navy);
-  font-family: var(--font-serif);
-  font-size: clamp(40px, 4.25vw, 62px);
-  font-weight: 600;
-  line-height: 1.08;
-  letter-spacing: -.035em;
-}
-
-.shuls-directory__title [lang="he"] {
-  padding-inline-end: 20px;
-  border-inline-end: 1px solid var(--gold);
-  color: var(--shuls-brass);
-  font-family: var(--font-serif);
-  font-size: 22px;
-  line-height: 1.35;
-  white-space: nowrap;
-}
-
-.shuls-directory__intro p {
-  margin: 14px 0 0;
-  color: var(--slate);
-  line-height: 1.6;
-}
-
-.shuls-directory__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-}
-
-.shuls-directory__actions .button {
-  flex-shrink: 0;
-  min-height: 46px;
-  padding-inline: 18px;
-  border-color: var(--shuls-border);
-  background: var(--white);
-  color: var(--navy);
-}
-
-.shuls-directory__actions .button:hover {
-  border-color: var(--gold-deep);
-  background: var(--cream);
-}
-
-.shuls-directory__actions .text-link {
-  min-height: 44px;
-}
-
 .shuls-directory__content {
-  position: relative;
-  margin-top: -24px;
   padding-bottom: 64px;
 }
 
@@ -104,9 +27,6 @@
 .shuls-directory .directory-explorer__search {
   display: block;
   padding: 30px 36px 21px;
-  border: 1px solid var(--shuls-border);
-  border-radius: var(--radius-md);
-  background: var(--white);
 }
 
 .shuls-directory .directory-explorer h2 {
@@ -232,6 +152,10 @@
   background: var(--gold-pale);
   color: var(--navy);
   font-weight: 600;
+}
+
+.shuls-directory .directory-browse-filter {
+  margin-top: 14px;
 }
 
 .shuls-directory .directory-search-options {
@@ -396,6 +320,10 @@
   margin: 0;
 }
 
+.shul-detail-page .detail-content {
+  padding-block-start: clamp(36px, 5vw, 64px);
+}
+
 :is(.shuls-directory, .shul-detail-page) .directory-map-legend > span:has(.directory-map-legend__mikvah) {
   display: none;
 }
@@ -499,6 +427,12 @@
   list-style: disc;
 }
 
+.directory-explorer__list .directory-schedule-row__note {
+  color: var(--slate);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
 .shuls-directory .directory-place-actions {
   flex-wrap: wrap;
   gap: 8px;
@@ -540,7 +474,7 @@
   line-height: 1.3;
 }
 
-.shuls-directory .directory-map-selection span {
+.shuls-directory .directory-map-selection > span {
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -758,41 +692,11 @@
     --shuls-control-height: 48px;
   }
 
-  :is(.shuls-directory, .shul-detail-page) .container {
+  .shul-detail-page .container {
     width: calc(100% - 32px);
   }
 
-  .shuls-directory__intro {
-    display: grid;
-    gap: 16px;
-    padding-block: 24px 32px;
-  }
-
-  .shuls-directory__title {
-    gap: 4px 12px;
-  }
-
-  .shuls-directory__title h1 {
-    font-size: clamp(34px, 8vw, 44px);
-  }
-
-  .shuls-directory__title [lang="he"] {
-    padding-inline-end: 12px;
-    font-size: 19px;
-  }
-
-  .shuls-directory__intro p {
-    margin-top: 10px;
-    font-size: 14px;
-  }
-
-  .shuls-directory__actions .button {
-    min-height: 44px;
-    padding-inline: 12px;
-  }
-
   .shuls-directory__content {
-    margin-top: -12px;
     padding-bottom: 44px;
   }
 
@@ -943,79 +847,8 @@
     margin-block: 18px 28px;
   }
 
-  .shul-detail-page .directory-explorer__layout {
-    grid-template-columns: minmax(0, 1fr);
-    overflow: hidden;
-    border-color: var(--line);
-    border-radius: var(--radius-md);
-  }
-
-  .shul-detail-page .directory-map-canvas {
-    height: clamp(220px, 37svh, 300px);
-  }
-
-  .shul-detail-page .directory-explorer__list {
-    max-height: none;
-    overflow: visible;
-    border: 0;
-    border-top: 1px solid var(--line);
-  }
-
-  .shul-detail-page .directory-explorer__list article {
-    padding: 16px;
-  }
-
-  .shul-detail-page .directory-explorer__list article:last-child {
-    border-bottom: 0;
-  }
-
-  .shul-detail-page .directory-explorer__list p,
-  .shul-detail-page .directory-place-title {
-    overflow-wrap: anywhere;
-  }
-
-  .shul-detail-page .directory-place-title,
-  .shul-detail-page .directory-place-actions button,
-  .shul-detail-page .directory-explorer__summary button,
-  .shul-detail-page .maplibregl-ctrl-group button {
-    min-height: 44px;
-  }
-
   .shul-detail-page .maplibregl-ctrl-group button {
     width: 44px;
-  }
-
-  .shul-detail-page .directory-place-actions {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .shul-detail-page .directory-place-actions > button {
-    padding-inline: 14px;
-    border: 1px solid var(--line-dark);
-    border-radius: var(--radius-sm);
-    font-weight: 600;
-    text-decoration: none;
-  }
-
-  .shul-detail-page .directory-place-actions > button:hover {
-    border-color: var(--gold-deep);
-    background: var(--cream);
-  }
-
-  .shul-detail-page .directory-map-selection {
-    position: static;
-    border-top: 1px solid var(--line);
-    border-radius: 0;
-    box-shadow: none;
-  }
-
-  .shul-detail-page .directory-map-selection div {
-    flex-wrap: wrap;
-    gap: 0 16px;
-  }
-
-  .shul-detail-page .directory-map-selection button {
     min-height: 44px;
   }
 
@@ -1024,13 +857,13 @@
     overflow-wrap: anywhere;
   }
 
-  :is(.shuls-directory, .shul-detail-page) .directory-explorer__list ul:has(> .directory-schedule-row) {
+  .shuls-directory .directory-explorer__list ul:has(> .directory-schedule-row) {
     margin: 8px 0 12px;
     padding: 0;
     list-style: none;
   }
 
-  :is(.shuls-directory, .shul-detail-page) .directory-schedule-row {
+  .shuls-directory .directory-schedule-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(5.25rem, .65fr);
     grid-template-areas: "prayer time" "days time";
@@ -1043,17 +876,17 @@
     overflow-wrap: anywhere;
   }
 
-  :is(.shuls-directory, .shul-detail-page) .directory-schedule-row__prayer {
+  .shuls-directory .directory-schedule-row__prayer {
     grid-area: prayer;
     font-weight: 600;
   }
 
-  :is(.shuls-directory, .shul-detail-page) .directory-schedule-row__days {
+  .shuls-directory .directory-schedule-row__days {
     grid-area: days;
     color: var(--slate);
   }
 
-  :is(.shuls-directory, .shul-detail-page) .directory-schedule-row__time {
+  .shuls-directory .directory-schedule-row__time {
     grid-area: time;
     color: var(--navy);
     font-variant-numeric: tabular-nums;
@@ -1061,8 +894,13 @@
     text-align: end;
   }
 
-  :is(.shuls-directory, .shul-detail-page) .directory-schedule-row__separator {
+  .shuls-directory .directory-schedule-row__separator {
     display: none;
+  }
+
+  .shuls-directory .directory-schedule-row__note {
+    grid-column: 1 / -1;
+    margin: 0;
   }
 }
 

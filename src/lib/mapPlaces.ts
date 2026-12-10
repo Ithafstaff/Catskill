@@ -1,10 +1,12 @@
 import type { Listing } from "../Community"
 import { catskillsShuls, withSourcedShulListings } from "../ShulListings.ts"
 import { parseCoordinates } from "./coordinates.ts"
+import { isVerifiedListing } from "./listingVerification.ts"
 
 export type MapPlace = {
   id: string
   name: string
+  verified: boolean
   coverPhotoPath?: string | null
   photoUrl?: string
   address: string
@@ -32,6 +34,7 @@ export function listingPlaces(listings: Listing[]): MapPlace[] {
       const place: MapPlace = {
         id: item.id,
         name: item.name,
+        verified: isVerifiedListing(item),
         address,
         town: item.city?.trim() || undefined,
         kind: item.type,
@@ -48,13 +51,13 @@ export function listingPlaces(listings: Listing[]): MapPlace[] {
       }
       return [
         place,
+        // Additional prayer spaces belong to their shul's directory town.
         ...(item.type === "Shul" ? item.locations || [] : []).map(
           (location) => ({
             ...place,
             id: `${item.id}:${location.id}`,
             name: `${item.name} — ${location.name}`,
             address: location.address,
-            town: undefined,
             coordinates: parseCoordinates(location.address),
             schedules: location.schedules || [],
           }),

@@ -2,6 +2,8 @@ import { useSiteContent } from "./SiteContent"
 import { useId, useMemo, useState } from "react"
 import { CommunityButton, CommunityPage, Listing } from "./Community"
 import { mikvahTowns } from "./MikvahListings"
+import ListingName from "./ListingName"
+import { isVerifiedListing } from "./lib/listingVerification"
 
 type MikvahHomeProps = {
   listings: Listing[]
@@ -360,7 +362,12 @@ function MikvahListingPreview({
                         </span>
                       )}
                     </div>
-                    <MikvahHeading level={3}>{listing.name}</MikvahHeading>
+                    <MikvahHeading level={3}>
+                      <ListingName
+                        name={listing.name}
+                        verified={isVerifiedListing(listing)}
+                      />
+                    </MikvahHeading>
                     <p className="mikvah-listing-card__city">
                       <MikvahIcon name="pin" size={16} />
                       {listing.city}, {listing.state}

@@ -305,6 +305,7 @@ test("PostgreSQL moderation boundaries and workflow", async (t) => {
         daysOfWeek: [0, 1, 2, 3, 4, 5],
         timeType: "fixed",
         startTime: "07:00",
+        notes: "Chanukah only.",
       }
       const shul = {
         ...payload,
@@ -332,6 +333,7 @@ test("PostgreSQL moderation boundaries and workflow", async (t) => {
       )
       const submitted = await save(owner, shul, null, true)
       assert.equal(submitted.primarySchedules[0].startTime, "07:00")
+      assert.equal(submitted.primarySchedules[0].notes, "Chanukah only.")
       assert.equal(submitted.locations[0].schedules.length, 1)
       await assert.rejects(
         db.query(
@@ -350,11 +352,10 @@ test("PostgreSQL moderation boundaries and workflow", async (t) => {
         submitted.versionId,
         "approved",
       ])
-      assert(
-        (
-          await as(null, "select public.directory_listings() as items")
-        )[0].items.some((x) => x.name === "Test Shul"),
-      )
+      const [{ items }] = await as(null, "select public.directory_listings() as items")
+      const published = items.find((item) => item.name === "Test Shul")
+      assert.equal(published.primarySchedules[0].notes, "Chanukah only.")
+      assert.equal(published.locations[0].schedules[0].notes, "Chanukah only.")
     },
   )
   await t.test(

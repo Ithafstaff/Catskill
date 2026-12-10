@@ -23,7 +23,13 @@
 .directory-explorer__list article > .listing-media { margin-bottom: 16px; }
 .shuls-directory .directory-explorer__list article > .listing-media { margin-bottom: 0; }
 .listing-detail-cover { padding-top: 24px; }
-.listing-detail-cover .listing-media { height: 360px; max-width: 800px; }
+.listing-detail-cover .listing-media {
+  height: 360px;
+  max-width: 800px;
+  margin-inline: auto;
+  border-radius: var(--radius-md);
+}
+.listing-detail-cover .listing-media > img { object-position: center; }
 .review-cover-photo { margin: 16px 0 24px; }
 .review-cover-photo button { text-decoration: underline; cursor: pointer; }
 .admin-photo-confirmation { display: flex !important; align-items: start; gap: 10px; font-size: 14px; line-height: 1.6; }

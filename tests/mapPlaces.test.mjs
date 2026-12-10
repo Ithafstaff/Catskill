@@ -15,6 +15,7 @@ test('public pins exclude drafts, pending, rejected and archived listings', () =
   assert.equal(places[1].id, 'published:annex')
   assert.equal(places[1].schedules[0].prayerType, 'Mincha')
   assert.equal(places[1].listingId, 'published')
+  assert.equal(places[1].town, 'Town')
 })
 test('addresses and Google share links never become invented coordinates', () => {
   for (const mapLocation of ['https://maps.app.goo.gl/example', '1 Main Street, Town, NY', '91, 0']) {
@@ -25,6 +26,23 @@ test('Mikvahs have their own detail route and no additional Shul pins', () => {
   const places = listingPlaces([{...published, type:'Mikvah'}])
   assert.equal(places.length, 1)
   assert.equal(places[0].route, 'mikvah-detail')
+})
+test('verification follows the approved public listing across its locations', () => {
+  const places = listingPlaces([
+    { ...published, visibility: 'published' },
+    { ...published, id: 'approved-mikvah', type: 'Mikvah', visibility: 'published' },
+    { ...published, id: 'source-only', type: 'Mikvah' },
+    { ...published, id: 'unpublished', visibility: 'unpublished', locations: [] },
+    { ...published, id: 'archived', visibility: 'archived' },
+    { ...published, id: 'pending', status: 'Pending Review', visibility: 'published' },
+  ])
+  assert.deepEqual(places.map(({ id, verified }) => [id, verified]), [
+    ['published', true],
+    ['published:annex', true],
+    ['approved-mikvah', true],
+    ['source-only', false],
+    ['unpublished', false],
+  ])
 })
 test('straight-line distance uses longitude/latitude order, handles zero and dateline', () => {
   assert.equal(distanceMiles([-74,41],[-74,41]), 0)

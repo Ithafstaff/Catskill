@@ -5,8 +5,13 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import type { MapPlace } from './lib/mapPlaces'
 setWorkerUrl(workerUrl)
 export type LocatedPlace = MapPlace & { point: [number, number]; approximate: boolean }
-export default function DirectoryMapCanvas({ places, selected, onSelect, origin, reset }: {
-  places: LocatedPlace[]; selected: string; onSelect: (id: string) => void; origin: [number, number] | null; reset: number
+export default function DirectoryMapCanvas({ places, selected, onSelect, origin, reset, cooperativeGestures = false }: {
+  places: LocatedPlace[]
+  selected: string
+  onSelect: (id: string) => void
+  origin: [number, number] | null
+  reset: number
+  cooperativeGestures?: boolean
 }) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<LibreMap | null>(null)
@@ -17,7 +22,13 @@ export default function DirectoryMapCanvas({ places, selected, onSelect, origin,
   useEffect(() => {
     if (!container.current) return
     try {
-      const instance = new LibreMap({ container: container.current, style: 'https://tiles.openfreemap.org/styles/liberty', center: [-74.65, 41.65], zoom: 8 })
+      const instance = new LibreMap({
+        container: container.current,
+        style: 'https://tiles.openfreemap.org/styles/liberty',
+        center: [-74.65, 41.65],
+        zoom: 8,
+        cooperativeGestures,
+      })
       map.current = instance
       instance.addControl(new NavigationControl(), 'top-right')
       instance.on('error', () => setError('Some map tiles could not load. Listing details and directions remain available.'))
@@ -25,7 +36,7 @@ export default function DirectoryMapCanvas({ places, selected, onSelect, origin,
       observer.observe(container.current)
       return () => { observer.disconnect(); instance.remove(); map.current = null; markers.current.clear() }
     } catch { setError('This browser could not display the map. Use the listing details and directions below.') }
-  }, [])
+  }, [cooperativeGestures])
   const extent = places.map(place => `${place.id}:${place.point.join(',')}`).join('|')
   useEffect(() => {
     const instance = map.current
@@ -53,7 +64,7 @@ export default function DirectoryMapCanvas({ places, selected, onSelect, origin,
     if (origin) { originPin = new Marker({ color: '#2478ae' }).setLngLat(origin).addTo(instance); originPin.getElement().setAttribute('aria-label', 'Search center'); bounds.extend(origin) }
     if (!bounds.isEmpty()) instance.fitBounds(bounds, { padding: 65, maxZoom: 15, duration: 0 })
     return () => { originPin?.remove() }
-  }, [extent, origin?.[0], origin?.[1], reset])
+  }, [cooperativeGestures, extent, origin?.[0], origin?.[1], reset])
   useEffect(() => {
     markers.current.forEach((marker, id) => {
       marker.getElement().classList.toggle('is-selected', id === selected)
@@ -61,6 +72,6 @@ export default function DirectoryMapCanvas({ places, selected, onSelect, origin,
     })
     const place = places.find(item => item.id === selected)
     if (place) map.current?.easeTo({ center: place.point, duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300 })
-  }, [selected, extent, origin?.[0], origin?.[1], reset])
+  }, [cooperativeGestures, selected, extent, origin?.[0], origin?.[1], reset])
   return <><div ref={container} className="directory-map-canvas" role="region" aria-label="Interactive directory map" /><div className="directory-map-legend" aria-label="Map pin legend"><span><i className="directory-map-legend__mikvah" aria-hidden="true" />Mikvah</span><span><i className="directory-map-legend__shul" aria-hidden="true" />Shul</span></div>{error && <p role="status">{error}</p>}</>
 }

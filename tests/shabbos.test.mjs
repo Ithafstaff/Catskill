@@ -112,6 +112,11 @@ test("uses only published shul schedules and excludes drafts, pending changes an
   assert.equal(rows.length, 1)
   assert.equal(rows[0].services[0].time, "9:00 AM")
   assert.equal(rows[0].listingId, "test-shul")
+  assert.equal(rows[0].verified, true)
+  assert.equal(
+    getPublishedShabbosRows([listing({ visibility: undefined })])[0].verified,
+    false,
+  )
 })
 
 test("preserves variable times, custom learning names, notes and additional locations", () => {

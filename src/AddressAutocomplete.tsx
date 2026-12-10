@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import './maps.css'
 import { geoapifyRequest } from './lib/geoapify'
 
@@ -17,10 +18,11 @@ export type AddressSuggestion = {
 
 const apiKey = import.meta.env.VITE_GEOAPIFY_API_KEY
 
-export default function AddressAutocomplete({ value, onChange, onSelect, label = "Street Address", placeholder = "Start typing a street address", required = true }: {
+export default function AddressAutocomplete({ value, onChange, onSelect, label = "Street Address", placeholder = "Start typing a street address", required = true, action }: {
   label?: string
   placeholder?: string
   required?: boolean
+  action?: ReactNode
   value: string
   onChange: (value: string) => void
   onSelect: (address: AddressSuggestion) => void
@@ -66,8 +68,7 @@ export default function AddressAutocomplete({ value, onChange, onSelect, label =
     setStatus('Address selected. Check the details and map pin below.')
     onSelect(item)
   }
-  return <div className="address-autocomplete">
-    <label htmlFor={id}>{label} {required && <span aria-hidden="true">*</span>}</label>
+  const input = (
     <input id={id} role="combobox" aria-autocomplete="list" aria-expanded={focused && suggestions.length > 0}
       aria-controls={`${id}-results`} aria-activedescendant={active >= 0 ? `${id}-${active}` : undefined}
       aria-describedby={`${id}-hint`} autoComplete="off" required={required} value={value}
@@ -80,6 +81,10 @@ export default function AddressAutocomplete({ value, onChange, onSelect, label =
         if (event.key === 'ArrowUp') { event.preventDefault(); setActive(index => (index <= 0 ? suggestions.length : index) - 1) }
         if (event.key === 'Enter' && active >= 0) { event.preventDefault(); choose(suggestions[active]) }
       }} />
+  )
+  return <div className="address-autocomplete">
+    <label htmlFor={id}>{label} {required && <span aria-hidden="true">*</span>}</label>
+    {action ? <div className="address-autocomplete__field">{input}{action}</div> : input}
     {focused && suggestions.length > 0 && <ul id={`${id}-results`} role="listbox" aria-label="Address suggestions">
       {suggestions.map((item, index) => <li key={`${item.lat}-${item.lon}-${index}`} id={`${id}-${index}`} role="option" aria-selected={active === index}
         onMouseDown={event => event.preventDefault()} onClick={() => choose(item)} onMouseEnter={() => setActive(index)}>{item.formatted}</li>)}

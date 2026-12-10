@@ -43,6 +43,7 @@ import { withoutLegacySampleSchedules } from "./lib/shulScheduleCleanup"
 import {
   formatMinyanSchedule,
   formatMinyanTime,
+  getMinyanScheduleNotes,
   type MinyanSchedule,
 } from "./MinyanSchedule"
 import ShulLocationSchedule from "./ShulLocationSchedule"
@@ -53,6 +54,7 @@ import {
   CANDLE_LIGHTING_MINUTES,
   SHABBOS_PERIODS,
   getPublishedShabbosRows,
+  type ShabbosScheduleRow,
 } from "./shabbos"
 import {
   catskillsShuls,
@@ -60,6 +62,9 @@ import {
   type SourcedShul,
 } from "./ShulListings"
 import ListingMedia from "./ListingMedia"
+import ListingVerification from "./ListingVerification"
+import ListingName from "./ListingName"
+import { isVerifiedListing } from "./lib/listingVerification"
 import AdminWorkspace from "./AdminWorkspace"
 import PasswordReset from "./PasswordReset"
 import LegacyImport from "./LegacyImport"
@@ -295,6 +300,35 @@ const Heading = ({
   const Tag = `h${level}` as keyof React.JSX.IntrinsicElements
   return (
     <Tag className={`heading heading--${level} ${className}`}>{children}</Tag>
+  )
+}
+
+function CommunityHero({
+  title,
+  detail,
+  description,
+  actions,
+}: {
+  title: string
+  detail: React.ReactNode
+  description?: React.ReactNode
+  actions?: React.ReactNode
+}) {
+  return (
+    <header className="community-hero">
+      <div className="container community-hero__intro">
+        <div>
+          <div className="community-hero__title">
+            <Heading level={1}>{title}</Heading>
+            <span className="community-hero__detail">{detail}</span>
+          </div>
+          {description && (
+            <p className="community-hero__description">{description}</p>
+          )}
+        </div>
+        {actions && <div className="community-hero__actions">{actions}</div>}
+      </div>
+    </header>
   )
 }
 
@@ -685,9 +719,11 @@ function ScheduleRow({
   item: {
     time: string
     shul: string
+    verified: boolean
     listingId: string
     address: string
     distance: string
+    notes?: string
     walk?: string
     status?: string
   }
@@ -719,8 +755,11 @@ function ScheduleRow({
           </strong>
         </div>
         <div className="schedule-row__shul">
-          <strong>{item.shul}</strong>
+          <strong>
+            <ListingName name={item.shul} verified={item.verified} />
+          </strong>
           <span>{item.address}</span>
+          {item.notes && <span className="schedule-row__note">{item.notes}</span>}
         </div>
       </div>
       <div className="schedule-row__travel">
@@ -930,12 +969,14 @@ function HomePage({
         .flatMap((item) =>
           [
             {
+              id: item.id,
               address: [item.address, item.city, item.state, item.zip]
                 .filter(Boolean)
                 .join(", "),
               schedules: item.primarySchedules || [],
             },
             ...(item.locations || []).map((location) => ({
+              id: `${item.id}:${location.id}`,
               address: location.address,
               schedules: location.schedules || [],
             })),
@@ -947,13 +988,16 @@ function HomePage({
                   schedule.prayerType === prayer,
               )
               .map((schedule) => ({
+                id: `${location.id}:${schedule.id}`,
                 time:
                   schedule.timeType === "fixed"
                     ? formatMinyanTime(schedule.startTime)
                     : schedule.timeDescription,
                 shul: item.name,
+                verified: isVerifiedListing(item),
                 listingId: item.id,
                 address: location.address,
+                notes: getMinyanScheduleNotes(schedule),
                 distance: item.city,
                 status: "Published",
               })),
@@ -1044,7 +1088,7 @@ function HomePage({
             {schedules[activePrayer].slice(0, 5).map((item) => (
               <ScheduleRow
                 item={item}
-                key={`${item.shul}-${item.time}`}
+                key={item.id}
                 onShul={() => navigate("shul", item.listingId)}
               />
             ))}
@@ -1098,7 +1142,16 @@ function HomePage({
           <div className="shabbos-schedule">
             <div className="shabbos-schedule__head">
               <span>PARTICIPATING SHUL</span>
-              <strong>{featuredShabbos?.name || "Community schedules"}</strong>
+              <strong>
+                {featuredShabbos ? (
+                  <ListingName
+                    name={featuredShabbos.name}
+                    verified={featuredShabbos.verified}
+                  />
+                ) : (
+                  "Community schedules"
+                )}
+              </strong>
             </div>
             {featuredShabbos ? (
               SHABBOS_PERIODS.map((period) => {
@@ -1171,18 +1224,17 @@ function HomePage({
                   photoPath={shul.coverPhotoPath}
                 />
                 <div className="shul-card__body">
-                  <Heading level={3}>{shul.name}</Heading>
+                  <Heading level={3}>
+                    <ListingName
+                      name={shul.name}
+                      verified={isVerifiedListing(shul)}
+                    />
+                  </Heading>
                   <ListingEditActions id={shul.id} type="Shul" compact />
 
                   <p>
                     {shul.address}, {shul.city}, {shul.state} {shul.zip}
                   </p>
-                  <div className="shul-card__meta">
-                    <span>
-                      <Icon name="check" size={16} />
-                      Directory verified
-                    </span>
-                  </div>
                   <div className="shul-card__next">
                     <small>LISTING INFORMATION</small>
                     <strong>
@@ -1393,18 +1445,16 @@ function ShulsPage({
   )
   return (
     <main className="shuls-directory">
-      <section className="shuls-directory__hero">
-        <div className="container shuls-directory__intro">
-          <div>
-            <div className="shuls-directory__title">
-              <h1>Our Shuls</h1>
-              <span lang="he" dir="rtl">
-                בתי כנסת
-              </span>
-            </div>
-            <p>Browse minyan schedules, get directions, and plan your visit.</p>
-          </div>
-          <div className="shuls-directory__actions">
+      <CommunityHero
+        title="Our Shuls"
+        detail={
+          <span lang="he" dir="rtl">
+            בתי כנסת
+          </span>
+        }
+        description="Browse minyan schedules, get directions, and plan your visit."
+        actions={
+          <>
             <Button
               variant="secondary"
               icon="plus"
@@ -1415,10 +1465,10 @@ function ShulsPage({
             <TextLink onClick={() => navigate("shul", SAMPLE_SHUL_ID)}>
               View Sample Shul
             </TextLink>
-          </div>
-        </div>
-      </section>
-      <div className="container shuls-directory__content">
+          </>
+        }
+      />
+      <div className="container community-hero-followup shuls-directory__content">
         <DirectoryExplorer
           places={places}
           onOpen={(place) => navigate(place.route, place.listingId)}
@@ -1500,7 +1550,7 @@ function ShulPage({
         </section>
         <div className="container">
           <DirectoryExplorer
-            compact
+            locationsOnly
             places={shulPlaces([]).filter(
               (place) => place.listingId === `real:${realShul.id}`,
             )}
@@ -1575,7 +1625,11 @@ function ShulPage({
             </button>
             <div className="detail-hero__main">
               <div>
-                <p className="eyebrow">APPROVED COMMUNITY SHUL</p>
+                {isVerifiedListing(listing) && (
+                  <div className="listing-detail-labels">
+                    <ListingVerification withLabel />
+                  </div>
+                )}
                 <Heading level={1}>{listing.name}</Heading>
                 <ListingEditActions id={listing.id} type="Shul" />
                 <p className="detail-address">
@@ -1584,7 +1638,6 @@ function ShulPage({
                   {listing.zip}
                 </p>
                 <div className="detail-meta">
-                  <span>Directory verified</span>
                   <span>
                     Updated{" "}
                     {new Intl.DateTimeFormat("en-US", {
@@ -1629,7 +1682,7 @@ function ShulPage({
         )}
         <div className="container">
           <DirectoryExplorer
-            compact
+            locationsOnly
             places={listingPlaces([listing])}
             onOpen={(place) => navigate(place.route, place.listingId)}
           />
@@ -1683,20 +1736,18 @@ function ShulPage({
                 </div>
               )}
             </div>
-            <aside className="detail-aside">
-              <div>
-                <small>APPROVED LISTING</small>
-                <strong>Community Directory</strong>
-                <span>Verified</span>
-              </div>
-              <div>
-                <Heading level={3}>Gabbai Contact</Heading>
-                {data.gabbaiName && <p>{data.gabbaiName}</p>}
-                {data.gabbaiPhone && <p>{data.gabbaiPhone}</p>}
-                {!data.gabbaiName && !data.gabbaiPhone && (
-                  <p>No public Gabbai contact was provided.</p>
-                )}
-              </div>
+            <aside
+              className="detail-aside"
+              aria-labelledby="gabbai-contact-heading"
+            >
+              <h2 className="heading heading--3" id="gabbai-contact-heading">
+                Gabbai Contact
+              </h2>
+              {data.gabbaiName && <p>{data.gabbaiName}</p>}
+              {data.gabbaiPhone && <p>{data.gabbaiPhone}</p>}
+              {!data.gabbaiName && !data.gabbaiPhone && (
+                <p>No public Gabbai contact was provided.</p>
+              )}
             </aside>
           </div>
         </section>
@@ -1759,6 +1810,66 @@ function SampleShulPage({
   )
 }
 
+type ShabbosPeriod = (typeof SHABBOS_PERIODS)[number]
+
+function ShabbosScheduleCard({
+  row,
+  periods,
+  onViewShul,
+}: {
+  row: ShabbosScheduleRow
+  periods: readonly ShabbosPeriod[]
+  onViewShul: () => void
+}) {
+  return (
+    <article className="shabbos-card">
+      <header className="shabbos-card__identity">
+        <h3>
+          <ListingName name={row.name} verified={row.verified} />
+        </h3>
+        {row.address && <p>{row.address}</p>}
+      </header>
+      <div
+        className="shabbos-card__periods"
+        data-single-period={periods.length === 1}
+      >
+        {periods.map((period) => {
+          const services = row.services.filter(
+            (service) => service.period === period,
+          )
+          return (
+            <div className="shabbos-period" key={period}>
+              <h4>{period}</h4>
+              {services.length ? (
+                <ul className="shabbos-period__services" role="list">
+                  {services.map((service) => (
+                    <li className="shabbos-service" key={service.id}>
+                      <div className="shabbos-service__time">
+                        <strong>{service.prayer}</strong>
+                        <span>{service.time}</span>
+                      </div>
+                      {service.notes && <p>{service.notes}</p>}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="shabbos-period__empty">Not published</p>
+              )}
+            </div>
+          )
+        })}
+      </div>
+      <div className="shabbos-card__actions">
+        <ListingEditActions id={row.listingId} type="Shul" compact />
+        <Button variant="secondary" onClick={onViewShul}>
+          View Shul<span className="sr-only">: {row.name}</span>
+          <Icon name="arrow" size={16} />
+        </Button>
+      </div>
+    </article>
+  )
+}
+
 function ShabbosPage({
   navigate,
   listings,
@@ -1774,78 +1885,70 @@ function ShabbosPage({
 }) {
   const site = useSiteContent()
   const calendar = useShabbos()
-  const rows = getPublishedShabbosRows(listings)
+  const [selectedPeriod, setSelectedPeriod] = useState<ShabbosPeriod | "all">(
+    "all",
+  )
+  const rows = useMemo(() => getPublishedShabbosRows(listings), [listings])
+  const periods = selectedPeriod === "all" ? SHABBOS_PERIODS : [selectedPeriod]
+  const visibleRows =
+    selectedPeriod === "all"
+      ? rows
+      : rows.filter((row) =>
+          row.services.some((service) => service.period === selectedPeriod),
+        )
+
   return (
     <main className="shabbos-page">
-      <section className="shabbos-hero">
-        <div className="container shabbos-hero__grid">
-          <div>
-            <p className="eyebrow eyebrow--gold">THE SEVENTH DAY</p>
-            <Heading level={1}>This Shabbos</Heading>
-            <p>
-              Candle lighting for the central Catskills and published Shabbos
-              schedules from our community’s shuls.
-            </p>
-            <small className="data-note data-note--light">
-              Central Catskills, NY · {CANDLE_LIGHTING_MINUTES} minutes before
-              sunset · New York time. Calendar calculated with{" "}
-              <a
-                href="https://www.hebcal.com/"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Hebcal
-              </a>
-              .
-            </small>
-          </div>
-          <div className="shabbos-hero__summary">
-            <span>THIS WEEK’S READING</span>
-            <strong>{calendar?.reading || "Calendar unavailable"}</strong>
+      <CommunityHero
+        title="This Shabbos"
+        detail="Central Catskills, NY"
+        description={calendar && (
+          <span className="shabbos-hero-date">
+            <time dateTime={calendar.saturdayISO}>{calendar.saturdayLabel}</time>
+            <span>{calendar.hebrewDate}</span>
+          </span>
+        )}
+      />
+      <div className="container community-hero-followup">
+        <dl className="community-hero-panel shabbos-calendar">
+          <div className="shabbos-calendar__candle">
+            <dt>
+              <Icon name="clock" size={16} /> Candle lighting
+            </dt>
             {calendar ? (
-              <p>
-                <time dateTime={calendar.saturdayISO}>
-                  {calendar.saturdayLabel}
-                </time>
-                <br />
-                {calendar.hebrewDate}
-              </p>
+              <>
+                <dd className="shabbos-calendar__time">
+                  <time dateTime={calendar.candleISO}>{calendar.candleTime}</time>
+                </dd>
+                <dd>
+                  <time dateTime={calendar.fridayISO}>{calendar.fridayLabel}</time>
+                </dd>
+              </>
             ) : (
-              <p>
-                We could not calculate this week’s calendar. Please check again
-                shortly.
-              </p>
+              <dd className="shabbos-calendar__reading">Unavailable</dd>
             )}
-            <div>
-              <span className="candle__flame" />
-              <span>
-                <small>CANDLE LIGHTING</small>
-                {calendar ? (
-                  <>
-                    <b>
-                      <time dateTime={calendar.candleISO}>
-                        {calendar.candleTime}
-                      </time>
-                    </b>
-                    <span>{calendar.fridayLabel}</span>
-                  </>
-                ) : (
-                  <b>Unavailable</b>
-                )}
-              </span>
-            </div>
           </div>
-        </div>
-      </section>
-      <section className="section">
+          <div>
+            <dt>This week’s reading</dt>
+            <dd className="shabbos-calendar__reading">
+              {calendar?.reading || "Calendar unavailable"}
+            </dd>
+          </div>
+        </dl>
+      </div>
+      <section
+        className="shabbos-schedules"
+        aria-labelledby="shabbos-schedules-heading"
+      >
         <div className="container">
-          <SectionHeader
-            eyebrow="NEIGHBORHOOD SCHEDULES"
-            title="Participating Shuls"
-            description="Confirm published service times, seasonal changes, and local customs directly with the shul."
-          />
-          {(loading || error) && (
-            <p className="data-note" role="status">
+          <header className="shabbos-schedules__header">
+            <h2 className="heading heading--2" id="shabbos-schedules-heading">
+              Participating Shuls
+            </h2>
+            <p>Confirm service times directly with the shul.</p>
+          </header>
+          {rows.length > 0 && (loading || error) && (
+            <p className="shabbos-schedules__status" role="status">
               {loading
                 ? "Checking for published community schedules."
                 : "Published schedules could not be refreshed. Confirm times directly with the shul."}
@@ -1888,93 +1991,59 @@ function ShabbosPage({
             </div>
           ) : (
             <>
-              <p className="shabbos-table__hint">
-                Swipe sideways to see all prayer times.
+              <fieldset className="shabbos-filter">
+                <legend className="sr-only">Filter by Shabbos period</legend>
+                {(["all", ...SHABBOS_PERIODS] as const).map((period) => (
+                  <label key={period}>
+                    <input
+                      className="sr-only"
+                      type="radio"
+                      name="shabbos-period"
+                      value={period}
+                      checked={selectedPeriod === period}
+                      onChange={() => setSelectedPeriod(period)}
+                    />
+                    <span>{period === "all" ? "All periods" : period}</span>
+                  </label>
+                ))}
+              </fieldset>
+              <p className="sr-only" role="status">
+                {visibleRows.length}{" "}
+                {visibleRows.length === 1 ? "schedule" : "schedules"} shown
               </p>
-              <div
-                className="shabbos-table"
-                role="region"
-                aria-label="Participating shuls schedule"
-                tabIndex={0}
-              >
-                <div
-                  role="table"
-                  aria-label="Published recurring Shabbos services"
-                >
-                  <div className="shabbos-table__head" role="row">
-                    <span role="columnheader">Shul</span>
-                    {SHABBOS_PERIODS.map((period) => (
-                      <span role="columnheader" key={period}>
-                        {period}
-                      </span>
-                    ))}
-                    <span role="columnheader">
-                      <span className="sr-only">Details</span>
-                    </span>
-                  </div>
-                  {rows.map((row) => (
-                    <div className="shabbos-table__row" role="row" key={row.id}>
-                      <span role="cell">
-                        <strong>{row.name}</strong>
-                        <small>{row.address}</small>
-                      </span>
-                      {SHABBOS_PERIODS.map((period) => {
-                        const services = row.services.filter(
-                          (service) => service.period === period,
-                        )
-                        return (
-                          <span
-                            role="cell"
-                            className="shabbos-table__services"
-                            key={period}
-                          >
-                            <span className="shabbos-period-label">
-                              {period}
-                            </span>
-                            {services.length ? (
-                              services.map((service) => (
-                                <span
-                                  className="shabbos-service"
-                                  key={service.id}
-                                >
-                                  <b>{service.prayer}</b>
-                                  <span>{service.time}</span>
-                                  {service.notes && (
-                                    <small>{service.notes}</small>
-                                  )}
-                                </span>
-                              ))
-                            ) : (
-                              <span className="shabbos-not-published">
-                                Not published
-                              </span>
-                            )}
-                          </span>
-                        )
-                      })}
-                      <span role="cell">
-                        <ListingEditActions
-                          id={row.listingId}
-                          type="Shul"
-                          compact
-                        />
-                        <Button
-                          variant="secondary"
-                          onClick={() => navigate("shul", row.listingId)}
-                        >
-                          View Shul
-                        </Button>
-                      </span>
-                    </div>
+              {visibleRows.length ? (
+                <div className="shabbos-cards">
+                  {visibleRows.map((row) => (
+                    <ShabbosScheduleCard
+                      key={row.id}
+                      row={row}
+                      periods={periods}
+                      onViewShul={() => navigate("shul", row.listingId)}
+                    />
                   ))}
                 </div>
-              </div>
+              ) : (
+                <p className="shabbos-empty">
+                  No schedules published for {selectedPeriod}.
+                </p>
+              )}
             </>
           )}
           <div className="shabbos-reminder">
             <div>
               <Heading level={3}>A note about local times</Heading>
               <p className="editable-copy">{site.shabbosNotice}</p>
+              <p className="shabbos-reminder__source">
+                Calendar calculated with{" "}
+                <a
+                  href="https://www.hebcal.com/"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Hebcal
+                </a>
+                .
+              </p>
             </div>
             <Button variant="secondary" onClick={() => navigate("shul-form")}>
               Contribute a Schedule

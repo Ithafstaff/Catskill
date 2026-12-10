@@ -20,6 +20,8 @@ import {
 import { confirmationRedirect, type CallbackState } from "./lib/authCallback"
 
 import ListingMedia from "./ListingMedia"
+import ListingVerification from "./ListingVerification"
+import { isVerifiedListing } from "./lib/listingVerification"
 import CoverPhotoUpload from "./CoverPhotoUpload"
 import useCoverPhoto from "./useCoverPhoto"
 import DirectoryExplorer from "./DirectoryExplorer"
@@ -2980,9 +2982,12 @@ export function MikvahDetail({
           </button>
           <div className="mikvah-detail-header">
             <div>
-              <span className="mikvah-town-badge">
-                {listing.city || "Catskills"}
-              </span>
+              <div className="listing-detail-labels">
+                <span className="mikvah-town-badge">
+                  {listing.city || "Catskills"}
+                </span>
+                {isVerifiedListing(listing) && <ListingVerification withLabel />}
+              </div>
               <h1>{listing.name}</h1>
               <p className="mikvah-detail-address">{address}</p>
               <p>
