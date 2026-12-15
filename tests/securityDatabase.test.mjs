@@ -1,4 +1,7 @@
-import { migrateAdminEditing, adminDatabaseCases } from "./adminDatabaseCases.mjs"
+import {
+  migrateAdminEditing,
+  adminDatabaseCases,
+} from "./adminDatabaseCases.mjs"
 import test from "node:test"
 import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"
@@ -116,6 +119,7 @@ test("security migration rejects malformed content and preserves authorization",
   )
   await migrate("202611070001_security_hardening")
   await migrateAdminEditing(db)
+  await migrate("202612160001_solar_minyan_times")
 
   await t.test(
     "malformed nested values, oversized text, invalid arrays and excess items are rejected",
@@ -161,6 +165,85 @@ test("security migration rejects malformed content and preserves authorization",
           (error) => error.code === "22023",
         )
       }
+    },
+  )
+  await t.test(
+    "validates and preserves solar rules at primary and additional locations",
+    async () => {
+      const sunset = {
+        ...schedule,
+        id: "sunset-time",
+        timeType: "solar",
+        startTime: "",
+        solarRule: { event: "sunset", offsetMinutes: -20 },
+      }
+      const sunrise = {
+        ...sunset,
+        id: "annex-time",
+        solarRule: { event: "sunrise", offsetMinutes: 0 },
+      }
+      const solarPayload = {
+        ...payload,
+        primarySchedules: [sunset, schedule],
+        locations: [
+          {
+            id: "annex",
+            name: "Annex",
+            address: "2 Example Road",
+            schedules: [sunrise],
+          },
+        ],
+      }
+      const submitted = await save(owner, solarPayload, null, true)
+      assert.deepEqual(submitted.primarySchedules, [sunset, schedule])
+      assert.deepEqual(submitted.locations[0].schedules, [sunrise])
+      const published = (
+        await as(
+          admin,
+          "select public.admin_save_listing($1::jsonb,$2,$3,$4,true,null,'Solar schedules') item",
+          [
+            JSON.stringify(solarPayload),
+            submitted.id,
+            submitted.versionId,
+            submitted.updatedAt,
+          ],
+        )
+      )[0].item
+      assert.equal(published.status, "Published")
+      assert.deepEqual(published.primarySchedules, [sunset, schedule])
+      assert.deepEqual(published.locations[0].schedules, [sunrise])
+
+      for (const solarRule of [
+        null,
+        { event: "noon", offsetMinutes: 5 },
+        { event: "sunrise", offsetMinutes: "20" },
+        { event: "sunrise", offsetMinutes: 1.5 },
+        { event: "sunset", offsetMinutes: -1441 },
+      ]) {
+        await assert.rejects(
+          save(owner, {
+            ...solarPayload,
+            primarySchedules: [{ ...sunset, solarRule }],
+          }),
+          (error) => error.code === "22023",
+        )
+      }
+      await assert.rejects(
+        as(
+          admin,
+          "select public.admin_save_listing($1::jsonb,$2,$3,$4,true,null,'Invalid solar schedule')",
+          [
+            JSON.stringify({
+              ...solarPayload,
+              primarySchedules: [{ ...sunset, solarRule: null }],
+            }),
+            published.id,
+            published.versionId,
+            published.updatedAt,
+          ],
+        ),
+        (error) => error.code === "22023",
+      )
     },
   )
   let draft

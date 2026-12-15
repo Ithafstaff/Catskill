@@ -1,40 +1,39 @@
-import { getMinyanScheduleParts, type MinyanSchedule } from "./MinyanSchedule"
+import {
+  getMinyanScheduleParts,
+  MinyanTimeDetail,
+  type MinyanSchedule,
+} from "./MinyanSchedule"
+import {
+  compareMinyanTimes,
+  nextMinyanTime,
+  type Coordinates,
+} from "./minyanTimes"
+import { useMinyanClock, useMinyanLocation } from "./useMinyanLocation"
 
-type ScheduleEntry = {
-  id: string
-  time: string
-  notes: string
-  clockTime: string
-}
+function groupSchedules(
+  schedules: MinyanSchedule[],
+  now: number,
+  coordinates: Coordinates | null,
+) {
+  const entries = schedules.map((schedule) => ({
+    schedule,
+    ...getMinyanScheduleParts(schedule),
+    occurrence: nextMinyanTime(schedule, now, coordinates),
+  }))
+  const groups = new Map<string, Map<string, typeof entries>>()
 
-function groupSchedules(schedules: MinyanSchedule[]) {
-  const groups = new Map<string, Map<string, ScheduleEntry[]>>()
-
-  for (const schedule of schedules) {
-    const { prayer, recurrence, time } = getMinyanScheduleParts(schedule)
-    const days = recurrence || ""
-    let recurrences = groups.get(prayer)
+  for (const entry of entries) {
+    let recurrences = groups.get(entry.prayer)
     if (!recurrences) {
       recurrences = new Map()
-      groups.set(prayer, recurrences)
+      groups.set(entry.prayer, recurrences)
     }
-
-    let entries = recurrences.get(days)
-    if (!entries) {
-      entries = []
-      recurrences.set(days, entries)
+    let group = recurrences.get(entry.recurrence)
+    if (!group) {
+      group = []
+      recurrences.set(entry.recurrence, group)
     }
-
-    entries.push({
-      id: schedule.id,
-      time,
-      notes: schedule.notes,
-      clockTime:
-        schedule.timeType === "fixed" &&
-        /^([01]\d|2[0-3]):[0-5]\d$/.test(schedule.startTime)
-          ? schedule.startTime
-          : "",
-    })
+    group.push(entry)
   }
 
   return groups
@@ -42,10 +41,20 @@ function groupSchedules(schedules: MinyanSchedule[]) {
 
 export default function ShulLocationSchedule({
   schedules,
+  address,
+  mapLocation,
 }: {
   schedules: MinyanSchedule[]
+  address: string
+  mapLocation: string
 }) {
-  const prayerGroups = groupSchedules(schedules)
+  const now = useMinyanClock()
+  const { coordinates } = useMinyanLocation(
+    address,
+    mapLocation,
+    schedules.some((schedule) => schedule.timeType === "solar"),
+  )
+  const prayerGroups = groupSchedules(schedules, now, coordinates)
 
   return (
     <div className="shul-location-schedule">
@@ -61,27 +70,34 @@ export default function ShulLocationSchedule({
               {recurrence && <p>{recurrence}</p>}
               <ul role="list">
                 {entries
-                  // A time tied to an event has no position on the clock.
                   .sort((a, b) =>
-                    (a.clockTime || "24:00").localeCompare(
-                      b.clockTime || "24:00",
-                    ),
+                    compareMinyanTimes(a.occurrence, b.occurrence) ||
+                    (a.schedule.timeType === "fixed" ? a.schedule.startTime : "24:00")
+                      .localeCompare(b.schedule.timeType === "fixed" ? b.schedule.startTime : "24:00"),
                   )
-                  .map(({ id, time, notes, clockTime }) => (
+                  .map(({ schedule, time, occurrence }) => (
                     <li
                       className={
-                        clockTime
+                        schedule.timeType === "fixed"
                           ? "shul-location-schedule__clock-row"
                           : undefined
                       }
-                      key={id}
+                      key={schedule.id}
                     >
-                      {clockTime ? (
-                        <time dateTime={clockTime}>{time}</time>
+                      {schedule.timeType === "fixed" && occurrence ? (
+                        <time dateTime={schedule.startTime}>{time}</time>
                       ) : (
-                        <strong>{time}</strong>
+                        <div>
+                          <strong>{time}</strong>
+                          {schedule.timeType === "solar" && (
+                            <MinyanTimeDetail
+                              occurrence={occurrence}
+                              includeDate
+                            />
+                          )}
+                        </div>
                       )}
-                      {notes && <span>{notes}</span>}
+                      {schedule.notes && <span>{schedule.notes}</span>}
                     </li>
                   ))}
               </ul>

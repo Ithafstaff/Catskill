@@ -2617,6 +2617,8 @@ export function ShulForm({
           <MinyanScheduleEditor
             locationId="primary-form"
             locationLabel="Main Shul"
+            locationAddress={[data.address, data.city, data.state, data.zip].filter(Boolean).join(", ")}
+            mapLocation={data.mapLocation}
             schedules={primarySchedules}
             showErrors={showScheduleErrors}
             onAdd={() =>
@@ -2703,6 +2705,7 @@ export function ShulForm({
                   locationLabel={`Location ${index + 1}${
                     location.name ? `, ${location.name}` : ""
                   }`}
+                  locationAddress={location.address}
                   schedules={location.schedules || []}
                   showErrors={showScheduleErrors}
                   onAdd={() => addMinyanSchedule(location.id)}

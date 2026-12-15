@@ -42,10 +42,13 @@ import {
 import { withoutLegacySampleSchedules } from "./lib/shulScheduleCleanup"
 import {
   formatMinyanSchedule,
-  formatMinyanTime,
+  getMinyanScheduleParts,
+  MinyanTimeDetail,
   getMinyanScheduleNotes,
   type MinyanSchedule,
 } from "./MinyanSchedule"
+import { compareMinyanTimes, formatMinyanDate, nextMinyanTime, type MinyanOccurrence } from "./minyanTimes"
+import { useMinyanAddressPoints, useMinyanClock } from "./useMinyanLocation"
 import ShulLocationSchedule from "./ShulLocationSchedule"
 import ShulManagementPage from "./ShulManagement"
 import useDafYomi from "./useDafYomi"
@@ -718,6 +721,8 @@ function ScheduleRow({
 }: {
   item: {
     time: string
+    solar?: boolean
+    occurrence?: MinyanOccurrence | null
     shul: string
     verified: boolean
     listingId: string
@@ -748,11 +753,13 @@ function ScheduleRow({
     >
       <div className="schedule-row__header">
         <div className="schedule-row__time">
-          <small>Local time</small>
+          <small>{item.solar ? "Service time" : "Local time"}</small>
           <strong>
             {item.time.replace(/ (AM|PM)$/, "")}
             <span>{item.time.match(/(AM|PM)$/)?.[0]}</span>
           </strong>
+          {item.solar && <MinyanTimeDetail occurrence={item.occurrence ?? null} includeDate />}
+          {!item.solar && item.occurrence && <small>{formatMinyanDate(item.occurrence)}</small>}
         </div>
         <div className="schedule-row__shul">
           <strong>
@@ -956,56 +963,33 @@ function HomePage({
   const dafYomi = useDafYomi()
   const shabbos = useShabbos()
   const publicShuls = withSourcedShulListings(listings, includeSourced)
+  const schedulePlaces = listingPlaces(publicShuls).filter((place) => place.kind === "Shul")
+  const addressPoints = useMinyanAddressPoints(schedulePlaces)
+  const now = useMinyanClock()
   const schedules = Object.fromEntries(
     ["Shacharis", "Mincha", "Maariv"].map((prayer) => [
       prayer,
-      publicShuls
-        .filter(
-          (item) =>
-            item.type === "Shul" &&
-            item.status === "Published" &&
-            item.visibility !== "archived",
-        )
-        .flatMap((item) =>
-          [
-            {
-              id: item.id,
-              address: [item.address, item.city, item.state, item.zip]
-                .filter(Boolean)
-                .join(", "),
-              schedules: item.primarySchedules || [],
-            },
-            ...(item.locations || []).map((location) => ({
-              id: `${item.id}:${location.id}`,
-              address: location.address,
-              schedules: location.schedules || [],
-            })),
-          ].flatMap((location) =>
-            location.schedules
-              .filter(
-                (schedule) =>
-                  schedule.scheduleType === "weekly" &&
-                  schedule.prayerType === prayer,
-              )
-              .map((schedule) => ({
-                id: `${location.id}:${schedule.id}`,
-                time:
-                  schedule.timeType === "fixed"
-                    ? formatMinyanTime(schedule.startTime)
-                    : schedule.timeDescription,
-                shul: item.name,
-                verified: isVerifiedListing(item),
-                listingId: item.id,
-                address: location.address,
-                notes: getMinyanScheduleNotes(schedule),
-                distance: item.city,
-                status: "Published",
-              })),
-          ),
-        ),
+      schedulePlaces.flatMap((place) =>
+        place.schedules.flatMap((schedule) => {
+          if (schedule.scheduleType !== "weekly" || schedule.prayerType !== prayer) return []
+          return [{
+            id: `${place.id}:${schedule.id}`,
+            time: getMinyanScheduleParts(schedule).time,
+            solar: schedule.timeType === "solar",
+            occurrence: nextMinyanTime(schedule, now, place.coordinates ?? addressPoints.get(place.address)),
+            shul: place.name,
+            verified: place.verified,
+            listingId: place.listingId,
+            address: place.address,
+            notes: getMinyanScheduleNotes(schedule),
+            distance: place.town || "",
+            status: "Published",
+          }]
+        }),
+      ).sort((a, b) => compareMinyanTimes(a.occurrence, b.occurrence)),
     ]),
   )
-  const featuredShabbos = getPublishedShabbosRows(publicShuls)[0]
+  const featuredShabbos = getPublishedShabbosRows(publicShuls, shabbos, addressPoints)[0]
   const activePrayer = schedules[prayer] ? prayer : "Shacharis"
   const approvedShuls = listings.filter(
     (item) => item.type === "Shul" && item.status === "Published",
@@ -1164,6 +1148,7 @@ function HomePage({
                     {services.map((service) => (
                       <p key={service.id}>
                         {service.prayer} <strong>{service.time}</strong>
+                        {service.solar && <MinyanTimeDetail occurrence={service.occurrence} includeDate />}
                       </p>
                     ))}
                   </div>
@@ -1508,7 +1493,7 @@ function PublicShulLocation({
           View on Map
         </Button>
       </header>
-      {schedules.length > 0 && <ShulLocationSchedule schedules={schedules} />}
+      {schedules.length > 0 && <ShulLocationSchedule schedules={schedules} address={address} mapLocation={directionsTarget} />}
     </article>
   )
 }
@@ -1701,7 +1686,7 @@ function ShulPage({
                     <PublicShulLocation
                       name="Main Shul Location"
                       type="Primary prayer location"
-                      address={`${listing.address}, ${listing.city}, ${listing.state} ${listing.zip}`}
+                      address={[listing.address, listing.city, listing.state, listing.zip].filter(Boolean).join(", ")}
                       directionsTarget={
                         listing.mapLocation || `${listing.address}, ${listing.city}, ${listing.state}`
                       }
@@ -1846,7 +1831,10 @@ function ShabbosScheduleCard({
                     <li className="shabbos-service" key={service.id}>
                       <div className="shabbos-service__time">
                         <strong>{service.prayer}</strong>
-                        <span>{service.time}</span>
+                        <span>
+                          {service.time}
+                          {service.solar && <MinyanTimeDetail occurrence={service.occurrence} includeDate />}
+                        </span>
                       </div>
                       {service.notes && <p>{service.notes}</p>}
                     </li>
@@ -1888,7 +1876,11 @@ function ShabbosPage({
   const [selectedPeriod, setSelectedPeriod] = useState<ShabbosPeriod | "all">(
     "all",
   )
-  const rows = useMemo(() => getPublishedShabbosRows(listings), [listings])
+  const addressPoints = useMinyanAddressPoints(listingPlaces(listings).filter((place) => place.kind === "Shul"))
+  const rows = useMemo(
+    () => getPublishedShabbosRows(listings, calendar, addressPoints),
+    [listings, calendar, addressPoints],
+  )
   const periods = selectedPeriod === "all" ? SHABBOS_PERIODS : [selectedPeriod]
   const visibleRows =
     selectedPeriod === "all"

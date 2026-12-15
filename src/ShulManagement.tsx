@@ -72,6 +72,7 @@ const isSchedulePopulated = (schedule: MinyanSchedule) =>
       schedule.occasion ||
       schedule.seasonalPattern ||
       schedule.startTime ||
+      schedule.timeType === "solar" ||
       schedule.timeDescription ||
       schedule.notes,
   )
@@ -580,6 +581,10 @@ export default function ShulManagementPage({
     if (overlay.type === "schedule") {
       const editor = overlay.editor
       const label = locationLabel(listing, editor.locationId)
+      const isPrimary = editor.locationId === "primary"
+      const address = isPrimary
+        ? [listing.address, listing.city, listing.state, listing.zip].filter(Boolean).join(", ")
+        : listing.locations?.find((location) => location.id === editor.locationId)?.address
       return (
         <ManagementDialog
           busy={saving}
@@ -606,6 +611,8 @@ export default function ShulManagementPage({
             <MinyanScheduleEditor
               locationId={`management-${editor.locationId}-${editor.schedule.id}`}
               locationLabel={label}
+              locationAddress={address}
+              mapLocation={isPrimary ? listing.mapLocation : undefined}
               schedules={[editor.schedule]}
               showErrors={editor.showErrors}
               onAdd={() => undefined}

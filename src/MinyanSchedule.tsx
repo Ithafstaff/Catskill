@@ -1,9 +1,20 @@
+import { useState } from "react"
 import { createLocalId } from "./ids"
+import {
+  formatMinyanOccurrence,
+  formatSolarRule,
+  isSolarRule,
+  MAX_SOLAR_OFFSET,
+  nextMinyanTime,
+  type MinyanOccurrence,
+  type SolarRule,
+} from "./minyanTimes"
+import { useMinyanClock, useMinyanLocation } from "./useMinyanLocation"
 
 export type PrayerType = "" | "Shacharis" | "Mincha" | "Maariv" | "Kabbalas Shabbos" | "Musaf" | "Selichos" | "Other"
 
 export type ScheduleType = "" | "weekly" | "shabbos" | "yom-tov" | "seasonal"
-export type TimeType = "fixed" | "variable"
+export type TimeType = "fixed" | "variable" | "solar"
 
 export interface MinyanSchedule {
   id: string
@@ -15,12 +26,13 @@ export interface MinyanSchedule {
   occasion: string
   seasonalPattern: string
   timeType: TimeType
+  solarRule?: SolarRule
   startTime: string
   timeDescription: string
   notes: string
 }
 
-export type ScheduleErrors = Partial<Record<"prayerType" | "customPrayerName" | "scheduleType" | "daysOfWeek" | "shabbosPeriod" | "occasion" | "seasonalPattern" | "startTime" | "timeDescription", string>>
+export type ScheduleErrors = Partial<Record<"prayerType" | "customPrayerName" | "scheduleType" | "daysOfWeek" | "shabbosPeriod" | "occasion" | "seasonalPattern" | "startTime" | "timeDescription" | "solarRule", string>>
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri"]
 const prayerTypes: PrayerType[] = [
@@ -84,6 +96,9 @@ export function validateMinyanSchedule(
   if (schedule.timeType === "variable" && !schedule.timeDescription?.trim()) {
     errors.timeDescription = "Please describe when this Minyan takes place."
   }
+  if (schedule.timeType === "solar" && !isSolarRule(schedule.solarRule)) {
+    errors.solarRule = `Enter a whole number from 1 to ${MAX_SOLAR_OFFSET}, or choose At.`
+  }
   return errors
 }
 
@@ -116,9 +131,11 @@ export function getMinyanScheduleParts(schedule: MinyanSchedule) {
   const time =
     schedule.timeType === "variable"
       ? schedule.timeDescription || "Time varies"
-      : schedule.startTime
-        ? formatMinyanTime(schedule.startTime)
-        : "Time not entered"
+      : schedule.timeType === "solar"
+        ? formatSolarRule(schedule.solarRule)
+        : schedule.startTime
+          ? formatMinyanTime(schedule.startTime)
+          : "Time not entered"
   return { prayer, recurrence, time }
 }
 
@@ -127,13 +144,163 @@ export function formatMinyanSchedule(schedule: MinyanSchedule): string {
   return [prayer, recurrence, time].filter(Boolean).join(" · ")
 }
 
-export function getMinyanScheduleNotes(schedule: MinyanSchedule | null): string {
+export function getMinyanScheduleNotes(
+  schedule: MinyanSchedule | null,
+): string {
   return typeof schedule?.notes === "string" ? schedule.notes.trim() : ""
+}
+
+export function MinyanTimeDetail({
+  occurrence,
+  includeDate = false,
+}: {
+  occurrence: MinyanOccurrence | null
+  includeDate?: boolean
+}) {
+  return (
+    <small className="minyan-time-detail">
+      {" "}
+      (
+      {occurrence ? (
+        <time dateTime={new Date(occurrence.timestamp).toISOString()}>
+          {formatMinyanOccurrence(occurrence, includeDate)}
+        </time>
+      ) : (
+        "Calculated time unavailable"
+      )}
+      )
+    </small>
+  )
+}
+
+function SolarTimeFields({
+  schedule,
+  rule,
+  address,
+  mapLocation,
+  id,
+  error,
+  onChange,
+}: {
+  schedule: MinyanSchedule
+  rule: SolarRule
+  address: string
+  mapLocation: string
+  id: string
+  error?: string
+  onChange: (rule: SolarRule) => void
+}) {
+  const [direction, setDirection] = useState(
+    rule.offsetMinutes === 0
+      ? "at"
+      : (rule.offsetMinutes ?? -1) < 0
+        ? "before"
+        : "after",
+  )
+  const [minutes, setMinutes] = useState(
+    rule.offsetMinutes ? String(Math.abs(rule.offsetMinutes)) : "",
+  )
+  const now = useMinyanClock()
+  const { coordinates, loading } = useMinyanLocation(address, mapLocation, true)
+  const preview = nextMinyanTime(schedule, now, coordinates)
+
+  const changeRule = (when: string, value: string) => {
+    const offset =
+      /^[0-9]+$/.test(value) &&
+      Number(value) >= 1 &&
+      Number(value) <= MAX_SOLAR_OFFSET
+        ? Number(value)
+        : null
+    onChange({
+      event: rule.event,
+      offsetMinutes:
+        when === "at"
+          ? 0
+          : offset === null
+            ? null
+            : when === "before"
+              ? -offset
+              : offset,
+    })
+  }
+
+  return (
+    <div className="minyan-solar-fields">
+      <label className="form-field" htmlFor={`${id}-when`}>
+        <span>When?</span>
+        <select
+          id={`${id}-when`}
+          value={direction}
+          onChange={(event) => {
+            const when = event.target.value
+            setDirection(when)
+            changeRule(when, minutes)
+          }}
+        >
+          <option value="before">Before</option>
+          <option value="at">At</option>
+          <option value="after">After</option>
+        </select>
+      </label>
+      {direction !== "at" && (
+        <label
+          className={`form-field${error ? " has-error" : ""}`}
+          htmlFor={`${id}-minutes`}
+        >
+          <span>Minutes</span>
+          <input
+            id={`${id}-minutes`}
+            inputMode="numeric"
+            value={minutes}
+            placeholder="Example: 20"
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? `${id}-error` : undefined}
+            onChange={(event) => {
+              setMinutes(event.target.value)
+              changeRule(direction, event.target.value)
+            }}
+          />
+          {error && (
+            <small className="field-error" id={`${id}-error`}>
+              {error}
+            </small>
+          )}
+        </label>
+      )}
+      <div className="minyan-time-preview" role="status">
+        <strong>Preview</strong>
+        {preview ? (
+          <p>
+            {formatSolarRule(rule)}{" "}
+            <span>({formatMinyanOccurrence(preview, true)})</span>
+          </p>
+        ) : (
+          <p>
+            {!isSolarRule(rule)
+              ? "Enter the minutes to preview the time."
+              : loading
+                ? "Looking up the shul location…"
+                : !coordinates
+                  ? "Time unavailable. Check the address under Shul Locations."
+                  : !schedule.scheduleType ||
+                      (schedule.scheduleType === "weekly" &&
+                        !schedule.daysOfWeek?.length) ||
+                      (schedule.scheduleType === "shabbos" &&
+                        !schedule.shabbosPeriod)
+                    ? "Choose a day or Shabbos period to preview the time."
+                    : "A calculated time needs a known service date."}
+          </p>
+        )}
+      </div>
+    </div>
+  )
 }
 
 interface MinyanScheduleEditorProps {
   locationId: string
   locationLabel: string
+  locationAddress?: string
+  mapLocation?: string
   schedules: MinyanSchedule[]
   showErrors: boolean
   onAdd: () => void
@@ -147,6 +314,8 @@ interface MinyanScheduleEditorProps {
 export default function MinyanScheduleEditor({
   locationId,
   locationLabel,
+  locationAddress = "",
+  mapLocation = "",
   schedules,
   showErrors,
   onAdd,
@@ -423,43 +592,58 @@ export default function MinyanScheduleEditor({
                 {fieldError("seasonalPattern")}
               </label>
             )}
-            <div className="minyan-time-type">
-              <span>Time Type</span>
-              <div
-                role="group"
-                aria-label={`Time type for Minyan time ${index + 1}`}
+            <label
+              className="form-field minyan-time-mode"
+              htmlFor={fieldId("timeType")}
+            >
+              <span>Time</span>
+              <select
+                id={fieldId("timeType")}
+                value={
+                  schedule.timeType === "solar"
+                    ? (schedule.solarRule?.event ?? "sunset")
+                    : schedule.timeType
+                }
+                onChange={(event) => {
+                  const mode = event.target.value
+                  if (mode === "sunrise" || mode === "sunset") {
+                    onChange(schedule.id, {
+                      timeType: "solar",
+                      startTime: "",
+                      timeDescription: "",
+                      solarRule: {
+                        event: mode,
+                        offsetMinutes:
+                          schedule.solarRule?.offsetMinutes ?? null,
+                      },
+                    })
+                  } else {
+                    onChange(schedule.id, {
+                      timeType: mode === "variable" ? "variable" : "fixed",
+                      startTime: "",
+                      timeDescription: "",
+                      solarRule: undefined,
+                    })
+                  }
+                }}
               >
-                <label>
-                  <input
-                    type="radio"
-                    name={fieldId("timeType")}
-                    checked={schedule.timeType !== "variable"}
-                    onChange={() =>
-                      onChange(schedule.id, {
-                        timeType: "fixed",
-                        timeDescription: "",
-                      })
-                    }
-                  />{" "}
-                  Fixed Time
-                </label>
-                <label>
-                  <input
-                    type="radio"
-                    name={fieldId("timeType")}
-                    checked={schedule.timeType === "variable"}
-                    onChange={() =>
-                      onChange(schedule.id, {
-                        timeType: "variable",
-                        startTime: "",
-                      })
-                    }
-                  />{" "}
-                  Time Varies
-                </label>
-              </div>
-            </div>
-            {schedule.timeType === "variable" ? (
+                <option value="fixed">Fixed time</option>
+                <option value="sunset">Based on Shkiah (sunset)</option>
+                <option value="sunrise">Based on Netz (sunrise)</option>
+                <option value="variable">Time varies</option>
+              </select>
+            </label>
+            {schedule.timeType === "solar" && schedule.solarRule ? (
+              <SolarTimeFields
+                schedule={schedule}
+                rule={schedule.solarRule}
+                address={locationAddress}
+                mapLocation={mapLocation}
+                id={fieldId("solar")}
+                error={errors.solarRule}
+                onChange={(solarRule) => onChange(schedule.id, { solarRule })}
+              />
+            ) : schedule.timeType === "variable" ? (
               <label
                 className={`form-field ${
                   errors.timeDescription ? "has-error" : ""

@@ -4062,7 +4062,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   color: #8a3928;
 }
 
-.minyan-days, .minyan-time-type {
+.minyan-days {
   display: grid;
   gap: 10px;
   color: var(--navy);
@@ -4074,13 +4074,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   color: #9a3f2f;
 }
 
-.minyan-days__choices, .minyan-time-type > div {
+.minyan-days__choices {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.minyan-days__choices label, .minyan-time-type label {
+.minyan-days__choices label {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4099,7 +4099,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   color: var(--navy);
 }
 
-.minyan-days__choices input, .minyan-time-type input {
+.minyan-days__choices input {
   accent-color: var(--navy);
 }
 
@@ -7945,5 +7945,46 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
   .mikvah-detail-page .public-detail {
     padding: 50px 0 70px;
+  }
+}
+
+.minyan-time-mode,
+.minyan-solar-fields {
+  grid-column: 1 / -1;
+}
+
+.minyan-solar-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.minyan-time-mode select,
+.minyan-solar-fields select,
+.minyan-solar-fields input {
+  min-height: 44px;
+  font-size: 1rem;
+}
+
+.minyan-time-preview {
+  grid-column: 1 / -1;
+  padding: 12px 14px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  font-size: 1rem;
+}
+
+.minyan-time-preview p {
+  margin: 4px 0 0;
+}
+
+.minyan-time-detail {
+  display: inline;
+  font: 500 0.875em/1.4 var(--font-sans);
+}
+
+@media (max-width: 560px) {
+  .minyan-solar-fields {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

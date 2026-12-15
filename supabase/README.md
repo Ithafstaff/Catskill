@@ -29,6 +29,10 @@ Apply in order to a fresh Supabase project, using its SQL Editor or the CLI:
 6. `migrations/202611180001_admin_edit_power.sql`
 7. `migrations/202612050001_remove_sample_minyan_times.sql`
 8. `migrations/202612050002_archive_test_shuls.sql`
+9. `migrations/202612160001_solar_minyan_times.sql`
+
+Apply the solar minyan migration before deploying the Netz and Shkiah schedule editor.
+It adds support for the solar rule in contributor and admin listing saves.
 
 The admin editing migration is additive and repeatable. Apply it before deploying
 this frontend. It adds admin-only listing saves and website-content writes and retains

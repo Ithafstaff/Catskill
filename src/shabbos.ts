@@ -10,6 +10,8 @@ import {
   COMMUNITY_TIMEZONE,
   getCommunityDate,
 } from "./communityDate.ts"
+import { parseCoordinates } from "./lib/coordinates.ts"
+import { compareMinyanTimes, formatSolarRule, resolveMinyanTime, type Coordinates, type MinyanOccurrence } from "./minyanTimes.ts"
 import type { Listing } from "./Community"
 import { isVerifiedListing } from "./lib/listingVerification.ts"
 
@@ -106,6 +108,8 @@ export interface ShabbosService {
   prayer: string
   time: string
   notes: string
+  occurrence: MinyanOccurrence | null
+  solar: boolean
 }
 
 export interface ShabbosScheduleRow {
@@ -119,6 +123,8 @@ export interface ShabbosScheduleRow {
 
 export function getPublishedShabbosRows(
   listings: Listing[],
+  dates?: { fridayISO: string; saturdayISO: string } | null,
+  addressPoints?: ReadonlyMap<string, Coordinates>,
 ): ShabbosScheduleRow[] {
   return listings
     .filter(
@@ -132,13 +138,15 @@ export function getPublishedShabbosRows(
         {
           id: "primary",
           name: listing.name,
-          address: [listing.address, listing.city, listing.state]
+          coordinates: parseCoordinates(listing.mapLocation ?? ""),
+          address: [listing.address, listing.city, listing.state, listing.zip]
             .filter(Boolean)
             .join(", "),
           schedules: listing.primarySchedules || [],
         },
         ...(listing.locations || []).map((place) => ({
           ...place,
+          coordinates: parseCoordinates(place.address),
           name: `${listing.name} · ${place.name}`,
           schedules: place.schedules || [],
         })),
@@ -166,6 +174,8 @@ export function getPublishedShabbosRows(
             if (schedule.timeType === "variable") {
               time = schedule.timeDescription?.trim()
               if (!time) return []
+            } else if (schedule.timeType === "solar") {
+              time = formatSolarRule(schedule.solarRule)
             } else {
               if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(schedule.startTime || ""))
                 return []
@@ -174,6 +184,10 @@ export function getPublishedShabbosRows(
                 hours < 12 ? "AM" : "PM"
               }`
             }
+            const date = schedule.shabbosPeriod === "Friday evening" ? dates?.fridayISO : dates?.saturdayISO
+            const occurrence = date
+              ? resolveMinyanTime(schedule, date, place.coordinates ?? addressPoints?.get(place.address))
+              : null
             return [
               {
                 id: schedule.id,
@@ -181,9 +195,15 @@ export function getPublishedShabbosRows(
                 prayer,
                 time,
                 notes: schedule.notes || "",
+                occurrence,
+                solar: schedule.timeType === "solar",
               },
             ]
-          }),
+          }).sort((a, b) =>
+            SHABBOS_PERIODS.findIndex((period) => period === a.period) -
+            SHABBOS_PERIODS.findIndex((period) => period === b.period) ||
+            compareMinyanTimes(a.occurrence, b.occurrence),
+          ),
         }))
         .filter((row) => row.services.length > 0),
     )

@@ -17,10 +17,16 @@ import { geocodePublicAddress, type GeocodedPoint } from "./lib/geoapify"
 import { distanceMiles, type MapPlace } from "./lib/mapPlaces"
 import {
   formatMinyanSchedule,
+  MinyanTimeDetail,
   getMinyanScheduleNotes,
   getMinyanScheduleParts,
   type MinyanSchedule,
 } from "./MinyanSchedule"
+import {
+  addMinyanDays, compareMinyanTimes, formatMinyanDate, hasMinyanRecurrence,
+  minyanCivilDate, minyanTimeOnDate, nextMinyanTime, resolveMinyanTime, runsOnMinyanDate,
+  type Coordinates, type MinyanOccurrence,
+} from "./minyanTimes"
 import { SAMPLE_SCHEDULE_NOTE } from "./sampleMinyanSchedules"
 import type { LocatedPlace } from "./DirectoryMapCanvas"
 import "./maps.css"
@@ -35,7 +41,10 @@ function ShulScheduleDisclosure({ children }: { children: ReactNode }) {
   )
 }
 
-function ShulScheduleRow({ schedule }: { schedule: MinyanSchedule }) {
+function ShulScheduleRow({ schedule, occurrence }: {
+  schedule: MinyanSchedule
+  occurrence: MinyanOccurrence | null
+}) {
   const { prayer, recurrence, time } = getMinyanScheduleParts(schedule)
   const notes = getMinyanScheduleNotes(schedule)
 
@@ -53,42 +62,15 @@ function ShulScheduleRow({ schedule }: { schedule: MinyanSchedule }) {
       <span className="directory-schedule-row__separator" aria-hidden="true">
         {" · "}
       </span>
-      <span className="directory-schedule-row__time">{time}</span>
+      <span className="directory-schedule-row__time">
+        {time}
+        {schedule.timeType === "solar" && <MinyanTimeDetail occurrence={occurrence} includeDate />}
+      </span>
       {notes && notes !== SAMPLE_SCHEDULE_NOTE && (
         <small className="directory-schedule-row__note">{notes}</small>
       )}
     </li>
   )
-}
-
-const localClock = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/New_York",
-  weekday: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-})
-const week = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-
-function runsOnDay(schedule: MinyanSchedule, day: number) {
-  if (schedule.scheduleType === "weekly") {
-    return Boolean(schedule.daysOfWeek?.includes(day))
-  }
-  if (schedule.scheduleType === "shabbos") {
-    return schedule.shabbosPeriod === "Friday evening" ? day === 5 : day === 6
-  }
-  return false
-}
-
-function fixedMinutes(schedule: MinyanSchedule | null) {
-  if (
-    schedule?.timeType !== "fixed" ||
-    !/^([01]\d|2[0-3]):[0-5]\d$/.test(schedule.startTime)
-  ) {
-    return Infinity
-  }
-  const [hour, minute] = schedule.startTime.split(":").map(Number)
-  return hour * 60 + minute
 }
 
 function isSampleSchedule(schedule: MinyanSchedule | null) {
@@ -188,80 +170,63 @@ export default function DirectoryExplorer({
     }
   }, [signature, retry])
   useEffect(() => {
-    if (!findMode) return
+    if (!findMode && !shulsMode && !locationsOnly) return
     const timer = window.setInterval(() => setNow(new Date()), 30_000)
     return () => window.clearInterval(timer)
-  }, [findMode])
+  }, [findMode, shulsMode, locationsOnly])
 
-  const clockParts = localClock.formatToParts(now)
-  const today = week.indexOf(
-    clockParts.find((part) => part.type === "weekday")?.value ?? "",
-  )
-  const localMinutes =
-    Number(clockParts.find((part) => part.type === "hour")?.value) * 60 +
-    Number(clockParts.find((part) => part.type === "minute")?.value)
-  const matchesSchedule = (schedule: MinyanSchedule) => {
-    if (shulService && getMinyanScheduleParts(schedule).prayer !== shulService)
-      return false
-    if (
-      prayer &&
-      !(prayer === "Shabbos"
+  const today = minyanCivilDate(now.getTime())
+  const selectedDate = findMode && dateFilter !== "any"
+    ? addMinyanDays(today, dateFilter === "tomorrow" ? 1 : 0)
+    : null
+  const currentMinute = Math.floor(now.getTime() / 60_000) * 60_000
+
+  const getMatchingSchedules = (place: MapPlace, coordinates: Coordinates | null) =>
+    place.schedules.flatMap((schedule) => {
+      const service = getMinyanScheduleParts(schedule)
+      if (shulService && service.prayer !== shulService) return []
+      if (prayer && !(prayer === "Shabbos"
         ? schedule.scheduleType === "shabbos"
-        : prayer === "Daf Yomi"
-          ? /daf yomi/i.test(schedule.customPrayerName)
-          : schedule.prayerType === prayer)
-    )
-      return false
-    if (findMode && dateFilter !== "any") {
-      const day = (today + (dateFilter === "tomorrow" ? 1 : 0)) % 7
-      if (
-        (schedule.scheduleType === "weekly" || schedule.scheduleType === "shabbos") &&
-        !runsOnDay(schedule, day)
-      ) {
-        return false
+        : prayer === "Daf Yomi" ? /daf yomi/i.test(schedule.customPrayerName) : schedule.prayerType === prayer)) {
+        return []
       }
-    }
-    if (findMode && timeFilter !== "any") {
-      if (
-        schedule.timeType !== "fixed" ||
-        !/^\d{2}:\d{2}$/.test(schedule.startTime)
-      )
-        return false
-      const hour = Number(schedule.startTime.slice(0, 2))
-      if (
-        (timeFilter === "morning" && hour >= 12) ||
-        (timeFilter === "afternoon" && (hour < 12 || hour >= 17)) ||
-        (timeFilter === "evening" && hour < 17)
-      )
-        return false
-    }
-    return true
-  }
+
+      const recurring = hasMinyanRecurrence(schedule)
+      const occurrence = selectedDate
+        ? recurring
+          ? minyanTimeOnDate(schedule, selectedDate, coordinates)
+          : schedule.timeType === "fixed" ? resolveMinyanTime(schedule, selectedDate) : null
+        : nextMinyanTime(schedule, currentMinute, coordinates)
+      if (selectedDate && recurring && !occurrence) {
+        if (!runsOnMinyanDate(schedule, selectedDate)) return []
+        // A known time outside this day belongs in the matching civil-day list.
+        if (resolveMinyanTime(schedule, selectedDate, coordinates)) return []
+      }
+      if (findMode && timeFilter !== "any") {
+        if (!occurrence) return []
+        const band = occurrence.minutes < 720 ? "morning" : occurrence.minutes < 1020 ? "afternoon" : "evening"
+        if (band !== timeFilter) return []
+      }
+      return [{ schedule, service, occurrence }]
+    })
   const normalizedQuery = (shulsMode || findMode ? query.trim() : query).toLowerCase()
   const filtered = useMemo(
     () =>
       places
-        .filter((place) => {
-          if (findTown && place.town?.toLowerCase() !== findTown) return false
-          if (
-            normalizedQuery &&
-            !`${place.name} ${place.address}`
-              .toLowerCase()
-              .includes(normalizedQuery)
-          )
-            return false
-          if (!place.schedules.length) return !prayer && !shulService && timeFilter === "any"
-          return place.schedules.some(matchesSchedule)
-        })
-        .map((place) => {
+        .flatMap((place) => {
+          if (findTown && place.town?.toLowerCase() !== findTown) return []
+          if (normalizedQuery && !`${place.name} ${place.address}`.toLowerCase().includes(normalizedQuery)) return []
           const point = points[place.id]
-          return {
+          const coordinates = place.coordinates ?? point?.coordinates ?? null
+          const matchingSchedules = getMatchingSchedules(place, coordinates)
+          if (place.schedules.length ? !matchingSchedules.length : Boolean(prayer || shulService || timeFilter !== "any")) return []
+          return [{
             ...place,
-            point: point?.coordinates,
+            matchingSchedules,
+            point: coordinates ?? undefined,
             approximate: point?.approximate,
-            distance:
-              origin && point ? distanceMiles(origin, point.coordinates) : null,
-          }
+            distance: origin && coordinates ? distanceMiles(origin, coordinates) : null,
+          }]
         })
         .filter(
           (place) =>
@@ -284,50 +249,31 @@ export default function DirectoryExplorer({
       prayer,
       origin,
       radius,
-      dateFilter,
-      today,
+      selectedDate,
+      currentMinute,
       timeFilter,
       findMode,
     ],
   )
   const serviceResults = findMode
-    ? filtered
-        .flatMap((place) => {
-          const schedules = place.schedules.filter(matchesSchedule)
-          return (schedules.length ? schedules : [null]).map((schedule) => {
-            const minutes = fixedMinutes(schedule)
-            const isUpcomingMinyan = Boolean(
-              dateFilter === "today" && schedule?.prayerType &&
-              schedule.prayerType !== "Other" && !isSampleSchedule(schedule) &&
-              runsOnDay(schedule, today) && Number.isFinite(minutes) && minutes >= localMinutes,
-            )
-            return {
-              place,
-              schedule,
-              service: schedule ? getMinyanScheduleParts(schedule) : null,
-              key: `${place.id}:${schedule?.id ?? "no-schedule"}`,
-              minutes,
-              isUpcomingMinyan,
-            }
-          })
-        })
-        .sort((a, b) => a.minutes === b.minutes
-          ? Number(!a.schedule) - Number(!b.schedule)
-          : a.minutes - b.minutes,
-        )
+    ? filtered.flatMap((place) => {
+      const entries = place.matchingSchedules.length
+        ? place.matchingSchedules
+        : [{ schedule: null, service: null, occurrence: null }]
+      return entries.map(({ schedule, service, occurrence }) => ({
+        place, schedule, service, occurrence,
+        key: `${place.id}:${schedule?.id ?? "no-schedule"}`,
+        isUpcomingMinyan: Boolean(dateFilter === "today" && schedule?.prayerType &&
+          schedule.prayerType !== "Other" && hasMinyanRecurrence(schedule) && !isSampleSchedule(schedule) &&
+          occurrence && occurrence.timestamp >= currentMinute),
+      }))
+    }).sort((a, b) => compareMinyanTimes(a.occurrence, b.occurrence) ||
+      Number(!a.schedule) - Number(!b.schedule) || a.key.localeCompare(b.key))
     : []
   const scheduledCount = serviceResults.filter(({ schedule }) => schedule).length
   const sampleCount = serviceResults.filter(({ schedule }) => isSampleSchedule(schedule)).length
   const allTimesAreSamples = sampleCount > 0 && sampleCount === scheduledCount
   const nextMinyan = serviceResults.find(({ isUpcomingMinyan }) => isUpcomingMinyan)
-  const resultsByPrayer = new Map<string | undefined, typeof serviceResults>()
-  for (const result of serviceResults) {
-    const prayerName = result.service?.prayer
-    const group = resultsByPrayer.get(prayerName)
-    if (group) group.push(result)
-    else resultsByPrayer.set(prayerName, [result])
-  }
-  const groupedServiceResults = Array.from(resultsByPrayer.values()).flat()
   const serviceNoun = prayer === "Daf Yomi"
     ? (scheduledCount === 1 ? "session" : "sessions")
     : ["Shacharis", "Mincha", "Maariv"].includes(prayer)
@@ -939,23 +885,19 @@ export default function DirectoryExplorer({
               </p>
             </div>
           )}
-          {findMode && groupedServiceResults.map((result, index) => {
-            const { place, schedule, service, key, minutes, isUpcomingMinyan } = result
+          {findMode && serviceResults.map((result) => {
+            const { place, schedule, service, key, occurrence, isUpcomingMinyan } = result
             const notes = getMinyanScheduleNotes(schedule)
-            const startsService =
-              index === 0 ||
-              service?.prayer !== groupedServiceResults[index - 1].service?.prayer
             const isNext = nextMinyan === result
-            const isSoon = !isNext && isUpcomingMinyan && minutes - localMinutes <= 30
-            const [timeValue, meridiem] = Number.isFinite(minutes)
+            const isSoon = !isNext && isUpcomingMinyan && occurrence &&
+              occurrence.timestamp - currentMinute <= 30 * 60_000
+            const fixed = schedule?.timeType === "fixed"
+            const [timeValue, meridiem] = fixed
               ? (service?.time ?? "").split(" ")
               : [service?.time ?? "Confirm with shul"]
 
             return (
               <Fragment key={key}>
-                {startsService && (
-                  <h2 className="directory-service-heading">{service?.prayer ?? "Times not listed"}</h2>
-                )}
                 <article
                   data-place-id={place.id}
                   className={`directory-service-card${selected === place.id ? " is-selected" : ""}${isNext ? " is-next" : ""}`}
@@ -965,6 +907,12 @@ export default function DirectoryExplorer({
                     <strong className={meridiem ? "is-fixed" : undefined}>
                       {timeValue}{meridiem && <> <span>{meridiem}</span></>}
                     </strong>
+                    {schedule?.timeType === "solar" && (
+                      <MinyanTimeDetail occurrence={occurrence} includeDate={dateFilter === "any"} />
+                    )}
+                    {fixed && occurrence && dateFilter === "any" && (
+                      <small className="minyan-time-detail">{formatMinyanDate(occurrence)}</small>
+                    )}
                   </div>
                   <div className="directory-service-card__body">
                     <button
@@ -1117,20 +1065,21 @@ export default function DirectoryExplorer({
                 </small>
                 {place.schedules.length > 0 ? (
                   <ScheduleContent>
-                    {place.schedules.some((schedule) => matchesSchedule(schedule) && isSampleSchedule(schedule)) && (
+                    {place.matchingSchedules.some(({ schedule }) => isSampleSchedule(schedule)) && (
                       <span className="sample-schedule-badge">
                         {SAMPLE_SCHEDULE_NOTE}
                       </span>
                     )}
                     <ul role={place.kind === "Shul" ? "list" : undefined}>
-                      {place.schedules
-                        .filter(matchesSchedule)
-                        .map((schedule) => (
+                      {[...place.matchingSchedules]
+                        .sort((a, b) => compareMinyanTimes(a.occurrence, b.occurrence))
+                        .map(({ schedule, occurrence }) => (
                           place.kind === "Shul" ? (
-                            <ShulScheduleRow key={schedule.id} schedule={schedule} />
+                            <ShulScheduleRow key={schedule.id} schedule={schedule} occurrence={occurrence} />
                           ) : (
                             <li key={schedule.id}>
                               {formatMinyanSchedule(schedule)}
+                              {schedule.timeType === "solar" && <MinyanTimeDetail occurrence={occurrence} includeDate />}
                             </li>
                           )
                         ))}
