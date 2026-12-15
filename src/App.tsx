@@ -47,7 +47,7 @@ import {
   getMinyanScheduleNotes,
   type MinyanSchedule,
 } from "./MinyanSchedule"
-import { compareMinyanTimes, formatMinyanDate, nextMinyanTime, type MinyanOccurrence } from "./minyanTimes"
+import { compareMinyanTimes, formatMinyanDate, nextMinyanTime, usesSolarTime, type MinyanOccurrence } from "./minyanTimes"
 import { useMinyanAddressPoints, useMinyanClock } from "./useMinyanLocation"
 import ShulLocationSchedule from "./ShulLocationSchedule"
 import ShulManagementPage from "./ShulManagement"
@@ -975,7 +975,7 @@ function HomePage({
           return [{
             id: `${place.id}:${schedule.id}`,
             time: getMinyanScheduleParts(schedule).time,
-            solar: schedule.timeType === "solar",
+            solar: usesSolarTime(schedule),
             occurrence: nextMinyanTime(schedule, now, place.coordinates ?? addressPoints.get(place.address)),
             shul: place.name,
             verified: place.verified,

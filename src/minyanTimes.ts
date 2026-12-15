@@ -150,6 +150,41 @@ export function formatSolarRule(rule?: SolarRule) {
   } ${event}`
 }
 
+type ScheduleTimeFields = Pick<MinyanSchedule, "timeType" | "timeDescription" | "solarRule">
+
+function readLegacySolarTime(description: string) {
+  // Match the entire description so an exception or another timing rule
+  // cannot accidentally be interpreted as an unconditional solar offset.
+  const match = description.trim().match(
+    /^(?:(\d{1,4})(?:\s+min(?:ute)?s?\.?)?\s+(before|after)|at)\s+(?:the\s+)?(sh?kiy?ah?|sunset|netz|sunrise)(?:\s+(\(vesukin\)|[-–—]\s*rab{1,2}einu taam))?$/i,
+  )
+  if (!match) return null
+  const [, minutes, direction, anchor, qualifier] = match
+  const rule: SolarRule = {
+    event: /^(netz|sunrise)$/i.test(anchor) ? "sunrise" : "sunset",
+    offsetMinutes: Number(minutes ?? 0) * (/^before$/i.test(direction ?? "") ? -1 : 1),
+  }
+  return isSolarRule(rule) ? { rule, qualifier } : null
+}
+
+function getScheduleSolarRule(schedule: ScheduleTimeFields) {
+  if (schedule.timeType === "solar" && isSolarRule(schedule.solarRule)) return schedule.solarRule
+  if (schedule.timeType === "variable") return readLegacySolarTime(schedule.timeDescription ?? "")?.rule ?? null
+  return null
+}
+
+export function usesSolarTime(schedule: ScheduleTimeFields) {
+  return schedule.timeType === "solar" || getScheduleSolarRule(schedule) !== null
+}
+
+export function formatScheduleSolarTime(schedule: ScheduleTimeFields) {
+  if (schedule.timeType === "solar") return formatSolarRule(schedule.solarRule)
+  if (schedule.timeType !== "variable") return null
+  const legacy = readLegacySolarTime(schedule.timeDescription ?? "")
+  if (!legacy) return null
+  return [formatSolarRule(legacy.rule), legacy.qualifier].filter(Boolean).join(" ")
+}
+
 export function resolveMinyanTime(
   schedule: MinyanSchedule,
   date: string,
@@ -163,15 +198,15 @@ export function resolveMinyanTime(
     const [hours, minutes] = schedule.startTime.split(":").map(Number)
     timestamp = fixedTimestamp(date, hours * 60 + minutes)
   }
+  const rule = getScheduleSolarRule(schedule)
   if (
-    schedule.timeType === "solar" &&
-    isSolarRule(schedule.solarRule) &&
+    rule &&
     coordinates &&
     coordinates.every(Number.isFinite) &&
     Math.abs(coordinates[0]) <= 180 &&
     Math.abs(coordinates[1]) <= 90
   ) {
-    const { event, offsetMinutes } = schedule.solarRule
+    const { event, offsetMinutes } = rule
     try {
       timestamp =
         Math.round(solarTimestamp(date, coordinates, event) / minute) * minute +
@@ -191,7 +226,7 @@ export function minyanTimeOnDate(
   coordinates?: Coordinates | null,
 ) {
   // An offset can carry a service into this civil day from either neighbor.
-  for (const delta of schedule.timeType === "solar" ? [0, -1, 1] : [0]) {
+  for (const delta of usesSolarTime(schedule) ? [0, -1, 1] : [0]) {
     const anchor = addMinyanDays(date, delta)
     if (!runsOnMinyanDate(schedule, anchor)) continue
     const occurrence = resolveMinyanTime(schedule, anchor, coordinates)
@@ -207,9 +242,7 @@ export function nextMinyanTime(
 ) {
   if (
     !hasMinyanRecurrence(schedule) ||
-    schedule.timeType === "variable" ||
-    (schedule.timeType === "solar" &&
-      (!coordinates || !isSolarRule(schedule.solarRule)))
+    (schedule.timeType !== "fixed" && (!coordinates || !getScheduleSolarRule(schedule)))
   )
     return null
   const date = minyanCivilDate(now)

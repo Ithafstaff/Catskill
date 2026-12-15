@@ -24,7 +24,7 @@ import {
 } from "./MinyanSchedule"
 import {
   addMinyanDays, compareMinyanTimes, formatMinyanDate, hasMinyanRecurrence,
-  minyanCivilDate, minyanTimeOnDate, nextMinyanTime, resolveMinyanTime, runsOnMinyanDate,
+  minyanCivilDate, minyanTimeOnDate, nextMinyanTime, resolveMinyanTime, runsOnMinyanDate, usesSolarTime,
   type Coordinates, type MinyanOccurrence,
 } from "./minyanTimes"
 import { SAMPLE_SCHEDULE_NOTE } from "./sampleMinyanSchedules"
@@ -64,7 +64,7 @@ function ShulScheduleRow({ schedule, occurrence }: {
       </span>
       <span className="directory-schedule-row__time">
         {time}
-        {schedule.timeType === "solar" && <MinyanTimeDetail occurrence={occurrence} includeDate />}
+        {usesSolarTime(schedule) && <MinyanTimeDetail occurrence={occurrence} includeDate />}
       </span>
       {notes && notes !== SAMPLE_SCHEDULE_NOTE && (
         <small className="directory-schedule-row__note">{notes}</small>
@@ -907,7 +907,7 @@ export default function DirectoryExplorer({
                     <strong className={meridiem ? "is-fixed" : undefined}>
                       {timeValue}{meridiem && <> <span>{meridiem}</span></>}
                     </strong>
-                    {schedule?.timeType === "solar" && (
+                    {schedule && usesSolarTime(schedule) && (
                       <MinyanTimeDetail occurrence={occurrence} includeDate={dateFilter === "any"} />
                     )}
                     {fixed && occurrence && dateFilter === "any" && (
@@ -1079,7 +1079,7 @@ export default function DirectoryExplorer({
                           ) : (
                             <li key={schedule.id}>
                               {formatMinyanSchedule(schedule)}
-                              {schedule.timeType === "solar" && <MinyanTimeDetail occurrence={occurrence} includeDate />}
+                              {usesSolarTime(schedule) && <MinyanTimeDetail occurrence={occurrence} includeDate />}
                             </li>
                           )
                         ))}

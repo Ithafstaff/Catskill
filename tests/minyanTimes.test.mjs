@@ -5,6 +5,8 @@ import {
   compareMinyanTimes,
   formatMinyanOccurrence,
   formatSolarRule,
+  formatScheduleSolarTime,
+  usesSolarTime,
   isSolarRule,
   minyanTimeOnDate,
   nextMinyanTime,
@@ -190,4 +192,67 @@ test("uses the same solar and fixed instants for visitors in different time zone
       resolveMinyanTime(solar("sunset", -20), friday, coordinates),
     ])
   }
+})
+
+const legacyTime = (timeDescription) => ({ ...weekly, timeType: "variable", timeDescription })
+
+test("formats existing Netz and Shkiah wording with identical offsets and preserves service qualifiers", () => {
+  const examples = [
+    ["20 Minutes before shkiya", "sunset", -20, "20 minutes before Shkiah"],
+    ["15 minutes after the skiah ", "sunset", 15, "15 minutes after Shkiah"],
+    ["72 after Shkia ", "sunset", 72, "72 minutes after Shkiah"],
+    ["At the Shkiah", "sunset", 0, "At Shkiah"],
+    ["20 minutes before Netz (vesukin) ", "sunrise", -20, "20 minutes before Netz (vesukin)"],
+    ["72 Minutes after shkiya - Rabeinu Taam", "sunset", 72, "72 minutes after Shkiah - Rabeinu Taam"],
+  ]
+  for (const [description, event, offset, label] of examples) {
+    const schedule = legacyTime(description)
+    assert.equal(usesSolarTime(schedule), true)
+    assert.equal(formatScheduleSolarTime(schedule), label)
+    assert.deepEqual(
+      resolveMinyanTime(schedule, friday, coordinates),
+      resolveMinyanTime(solar(event, offset), friday, coordinates),
+    )
+    assert.equal(schedule.timeDescription, description)
+  }
+})
+
+test("mixes legacy and structured solar rules with fixed times, without guessing ambiguous references", () => {
+  const schedules = [
+    ["fixed-late", fixed("16:25")],
+    ["legacy", legacyTime("20 Minutes before shkiya")],
+    ["solar", solar("sunset", -15)],
+    ["fixed-early", fixed("16:00")],
+  ]
+  for (const text of [
+    "At Tzes 72",
+    "15 minutes before 72",
+    "15 minutes before Sof Zman Tefila",
+    "20 minutes before Shkiah except holidays",
+  ]) {
+    const unresolved = legacyTime(text)
+    assert.equal(usesSolarTime(unresolved), false)
+    assert.equal(formatScheduleSolarTime(unresolved), null)
+    const rows = [...schedules, ["unresolved", unresolved]]
+      .map(([id, schedule]) => ({ id, occurrence: minyanTimeOnDate(schedule, friday, coordinates) }))
+      .sort((a, b) => compareMinyanTimes(a.occurrence, b.occurrence))
+    assert.deepEqual(rows.map(({ id }) => id), ["fixed-early", "legacy", "solar", "fixed-late", "unresolved"])
+  }
+})
+
+test("the public Shabbos rows render both legacy relative wording and fixed times in timestamp order", () => {
+  const [row] = getPublishedShabbosRows([{
+    id: "example", name: "Example Shul", type: "Shul", status: "Published",
+    mapLocation: "41.6556, -74.6893",
+    primarySchedules: [
+      { ...fixed("16:25"), id: "later" },
+      { ...legacyTime("20 Minutes before shkiya"), id: "shkiah" },
+      { ...fixed("16:00"), id: "earlier" },
+    ].map((schedule) => ({ ...schedule, scheduleType: "shabbos", shabbosPeriod: "Friday evening" })),
+  }], { fridayISO: friday, saturdayISO: saturday })
+  assert.deepEqual(row.services.map(({ id }) => id), ["earlier", "shkiah", "later"])
+  const relative = row.services[1]
+  assert.equal(relative.time, "20 minutes before Shkiah")
+  assert.equal(relative.solar, true)
+  assert.equal(formatMinyanOccurrence(relative.occurrence), "4:10 PM")
 })

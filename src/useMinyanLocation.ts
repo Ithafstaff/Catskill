@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react"
 import { parseCoordinates } from "./lib/coordinates"
 import { geocodePublicAddress } from "./lib/geoapify"
-import type { Coordinates } from "./minyanTimes"
+import { usesSolarTime, type Coordinates } from "./minyanTimes"
+import type { MinyanSchedule } from "./MinyanSchedule"
 
 export function useMinyanLocation(
   address: string,
@@ -50,7 +51,7 @@ export function useMinyanAddressPoints(
   places: readonly {
     address: string
     coordinates: Coordinates | null
-    schedules: readonly { timeType: string }[]
+    schedules: readonly MinyanSchedule[]
   }[],
 ) {
   const [points, setPoints] = useState(() => new Map<string, Coordinates>())
@@ -61,7 +62,7 @@ export function useMinyanAddressPoints(
           .filter(
             (place) =>
               !place.coordinates &&
-              place.schedules.some((schedule) => schedule.timeType === "solar"),
+              place.schedules.some(usesSolarTime),
           )
           .map((place) => place.address),
       ),

@@ -6,6 +6,7 @@ import {
 import {
   compareMinyanTimes,
   nextMinyanTime,
+  usesSolarTime,
   type Coordinates,
 } from "./minyanTimes"
 import { useMinyanClock, useMinyanLocation } from "./useMinyanLocation"
@@ -52,7 +53,7 @@ export default function ShulLocationSchedule({
   const { coordinates } = useMinyanLocation(
     address,
     mapLocation,
-    schedules.some((schedule) => schedule.timeType === "solar"),
+    schedules.some(usesSolarTime),
   )
   const prayerGroups = groupSchedules(schedules, now, coordinates)
 
@@ -89,7 +90,7 @@ export default function ShulLocationSchedule({
                       ) : (
                         <div>
                           <strong>{time}</strong>
-                          {schedule.timeType === "solar" && (
+                          {usesSolarTime(schedule) && (
                             <MinyanTimeDetail
                               occurrence={occurrence}
                               includeDate

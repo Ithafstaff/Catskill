@@ -11,7 +11,7 @@ import {
   getCommunityDate,
 } from "./communityDate.ts"
 import { parseCoordinates } from "./lib/coordinates.ts"
-import { compareMinyanTimes, formatSolarRule, resolveMinyanTime, type Coordinates, type MinyanOccurrence } from "./minyanTimes.ts"
+import { compareMinyanTimes, formatScheduleSolarTime, resolveMinyanTime, usesSolarTime, type Coordinates, type MinyanOccurrence } from "./minyanTimes.ts"
 import type { Listing } from "./Community"
 import { isVerifiedListing } from "./lib/listingVerification.ts"
 
@@ -172,10 +172,10 @@ export function getPublishedShabbosRows(
             if (!prayer) return []
             let time: string
             if (schedule.timeType === "variable") {
-              time = schedule.timeDescription?.trim()
+              time = formatScheduleSolarTime(schedule) ?? schedule.timeDescription?.trim()
               if (!time) return []
             } else if (schedule.timeType === "solar") {
-              time = formatSolarRule(schedule.solarRule)
+              time = formatScheduleSolarTime(schedule) ?? "Time varies"
             } else {
               if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(schedule.startTime || ""))
                 return []
@@ -196,7 +196,7 @@ export function getPublishedShabbosRows(
                 time,
                 notes: schedule.notes || "",
                 occurrence,
-                solar: schedule.timeType === "solar",
+                solar: usesSolarTime(schedule),
               },
             ]
           }).sort((a, b) =>

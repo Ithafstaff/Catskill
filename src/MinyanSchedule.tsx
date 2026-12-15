@@ -3,6 +3,7 @@ import { createLocalId } from "./ids"
 import {
   formatMinyanOccurrence,
   formatSolarRule,
+  formatScheduleSolarTime,
   isSolarRule,
   MAX_SOLAR_OFFSET,
   nextMinyanTime,
@@ -130,9 +131,9 @@ export function getMinyanScheduleParts(schedule: MinyanSchedule) {
             : "Unspecified recurrence"
   const time =
     schedule.timeType === "variable"
-      ? schedule.timeDescription || "Time varies"
+      ? formatScheduleSolarTime(schedule) ?? (schedule.timeDescription || "Time varies")
       : schedule.timeType === "solar"
-        ? formatSolarRule(schedule.solarRule)
+        ? formatScheduleSolarTime(schedule) ?? "Time varies"
         : schedule.startTime
           ? formatMinyanTime(schedule.startTime)
           : "Time not entered"
