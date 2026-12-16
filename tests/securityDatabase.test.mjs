@@ -120,6 +120,7 @@ test("security migration rejects malformed content and preserves authorization",
   await migrate("202611070001_security_hardening")
   await migrateAdminEditing(db)
   await migrate("202612160001_solar_minyan_times")
+  await migrate("202612170001_tzes_minyan_times")
 
   await t.test(
     "malformed nested values, oversized text, invalid arrays and excess items are rejected",
@@ -182,21 +183,26 @@ test("security migration rejects malformed content and preserves authorization",
         id: "annex-time",
         solarRule: { event: "sunrise", offsetMinutes: 0 },
       }
+      const tzes = {
+        ...sunset,
+        id: "tzes-time",
+        solarRule: { event: "tzes", offsetMinutes: -20 },
+      }
       const solarPayload = {
         ...payload,
-        primarySchedules: [sunset, schedule],
+        primarySchedules: [sunset, tzes, schedule],
         locations: [
           {
             id: "annex",
             name: "Annex",
             address: "2 Example Road",
-            schedules: [sunrise],
+            schedules: [sunrise, tzes],
           },
         ],
       }
       const submitted = await save(owner, solarPayload, null, true)
-      assert.deepEqual(submitted.primarySchedules, [sunset, schedule])
-      assert.deepEqual(submitted.locations[0].schedules, [sunrise])
+      assert.deepEqual(submitted.primarySchedules, [sunset, tzes, schedule])
+      assert.deepEqual(submitted.locations[0].schedules, [sunrise, tzes])
       const published = (
         await as(
           admin,
@@ -210,15 +216,19 @@ test("security migration rejects malformed content and preserves authorization",
         )
       )[0].item
       assert.equal(published.status, "Published")
-      assert.deepEqual(published.primarySchedules, [sunset, schedule])
-      assert.deepEqual(published.locations[0].schedules, [sunrise])
+      assert.deepEqual(published.primarySchedules, [sunset, tzes, schedule])
+      assert.deepEqual(published.locations[0].schedules, [sunrise, tzes])
+      const [{ items }] = await as(null, "select public.directory_listings() items")
+      const publicListing = items.find(({ id }) => id === published.id)
+      assert.deepEqual(publicListing.primarySchedules, [sunset, tzes, schedule])
+      assert.deepEqual(publicListing.locations[0].schedules, [sunrise, tzes])
 
       for (const solarRule of [
         null,
         { event: "noon", offsetMinutes: 5 },
         { event: "sunrise", offsetMinutes: "20" },
-        { event: "sunrise", offsetMinutes: 1.5 },
-        { event: "sunset", offsetMinutes: -1441 },
+        { event: "tzes", offsetMinutes: 1.5 },
+        { event: "tzes", offsetMinutes: -1441 },
       ]) {
         await assert.rejects(
           save(owner, {

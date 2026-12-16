@@ -4,9 +4,11 @@ import {
   formatMinyanOccurrence,
   formatSolarRule,
   formatScheduleSolarTime,
+  isSolarEvent,
   isSolarRule,
   MAX_SOLAR_OFFSET,
   nextMinyanTime,
+  TZES_AFTER_SUNSET_MINUTES,
   type MinyanOccurrence,
   type SolarRule,
 } from "./minyanTimes"
@@ -159,7 +161,7 @@ export function MinyanTimeDetail({
   includeDate?: boolean
 }) {
   return (
-    <small className="minyan-time-detail">
+    <small className={occurrence ? "minyan-time-detail minyan-time-detail--calculated" : "minyan-time-detail"}>
       {" "}
       (
       {occurrence ? (
@@ -607,7 +609,7 @@ export default function MinyanScheduleEditor({
                 }
                 onChange={(event) => {
                   const mode = event.target.value
-                  if (mode === "sunrise" || mode === "sunset") {
+                  if (isSolarEvent(mode)) {
                     onChange(schedule.id, {
                       timeType: "solar",
                       startTime: "",
@@ -629,10 +631,14 @@ export default function MinyanScheduleEditor({
                 }}
               >
                 <option value="fixed">Fixed time</option>
-                <option value="sunset">Based on Shkiah (sunset)</option>
-                <option value="sunrise">Based on Netz (sunrise)</option>
+                <option value="sunrise">Sunrise (Netz)</option>
+                <option value="sunset">Sunset (Shkiah)</option>
+                <option value="tzes">Tzes ({TZES_AFTER_SUNSET_MINUTES})</option>
                 <option value="variable">Time varies</option>
               </select>
+              {schedule.timeType === "solar" && schedule.solarRule?.event === "tzes" && (
+                <small>Tzes is {TZES_AFTER_SUNSET_MINUTES} minutes after sunset.</small>
+              )}
             </label>
             {schedule.timeType === "solar" && schedule.solarRule ? (
               <SolarTimeFields

@@ -2,7 +2,7 @@ import { GeoLocation, Zmanim } from "@hebcal/core"
 import { COMMUNITY_TIMEZONE } from "./communityDate.ts"
 import type { MinyanSchedule } from "./MinyanSchedule.tsx"
 
-export type SolarEvent = "sunrise" | "sunset"
+export type SolarEvent = "sunrise" | "sunset" | "tzes"
 export type SolarRule = {
   event: SolarEvent
   offsetMinutes: number | null
@@ -14,8 +14,14 @@ export type MinyanOccurrence = {
   minutes: number
 }
 export const MAX_SOLAR_OFFSET = 1440
+export const TZES_AFTER_SUNSET_MINUTES = 72
 const minute = 60_000
 const day = 24 * 60 * minute
+const solarEventLabels: Record<SolarEvent, string> = {
+  sunrise: "Netz",
+  sunset: "Shkiah",
+  tzes: "Tzes",
+}
 
 const localFields = new Intl.DateTimeFormat("en-CA", {
   timeZone: COMMUNITY_TIMEZONE,
@@ -101,7 +107,7 @@ const solarCache = new Map<string, {
 function solarTimestamp(
   date: string,
   [longitude, latitude]: Coordinates,
-  event: SolarEvent,
+  event: Exclude<SolarEvent, "tzes">,
 ) {
   const key = `${date}:${longitude}:${latitude}`
   let times = solarCache.get(key)
@@ -128,12 +134,16 @@ function solarTimestamp(
   return times[event]
 }
 
+export function isSolarEvent(event: unknown): event is SolarEvent {
+  return event === "sunrise" || event === "sunset" || event === "tzes"
+}
+
 export function isSolarRule(
   rule?: SolarRule,
 ): rule is SolarRule & { offsetMinutes: number } {
   return Boolean(
     rule &&
-      (rule.event === "sunrise" || rule.event === "sunset") &&
+      isSolarEvent(rule.event) &&
       typeof rule.offsetMinutes === "number" &&
       Number.isInteger(rule.offsetMinutes) &&
       Math.abs(rule.offsetMinutes) <= MAX_SOLAR_OFFSET,
@@ -142,7 +152,7 @@ export function isSolarRule(
 
 export function formatSolarRule(rule?: SolarRule) {
   if (!isSolarRule(rule)) return "Time varies"
-  const event = rule.event === "sunrise" ? "Netz" : "Shkiah"
+  const event = solarEventLabels[rule.event]
   if (rule.offsetMinutes === 0) return `At ${event}`
   const minutes = Math.abs(rule.offsetMinutes)
   return `${minutes} ${minutes === 1 ? "minute" : "minutes"} ${
@@ -156,12 +166,14 @@ function readLegacySolarTime(description: string) {
   // Match the entire description so an exception or another timing rule
   // cannot accidentally be interpreted as an unconditional solar offset.
   const match = description.trim().match(
-    /^(?:(\d{1,4})(?:\s+min(?:ute)?s?\.?)?\s+(before|after)|at)\s+(?:the\s+)?(sh?kiy?ah?|sunset|netz|sunrise)(?:\s+(\(vesukin\)|[-–—]\s*rab{1,2}einu taam))?$/i,
+    /^(?:(\d{1,4})(?:\s+min(?:ute)?s?\.?)?\s+(before|after)|at)\s+(?:the\s+)?(sh?kiy?ah?|sunset|netz|sunrise|tzes(?:\s*(?:\(72\)|72))?)(?:\s+(\(vesukin\)|[-–—]\s*rab{1,2}einu taam))?$/i,
   )
   if (!match) return null
   const [, minutes, direction, anchor, qualifier] = match
   const rule: SolarRule = {
-    event: /^(netz|sunrise)$/i.test(anchor) ? "sunrise" : "sunset",
+    event: /^tzes/i.test(anchor)
+      ? "tzes"
+      : /^(netz|sunrise)$/i.test(anchor) ? "sunrise" : "sunset",
     offsetMinutes: Number(minutes ?? 0) * (/^before$/i.test(direction ?? "") ? -1 : 1),
   }
   return isSolarRule(rule) ? { rule, qualifier } : null
@@ -207,10 +219,12 @@ export function resolveMinyanTime(
     Math.abs(coordinates[1]) <= 90
   ) {
     const { event, offsetMinutes } = rule
+    const anchor = event === "tzes" ? "sunset" : event
+    const anchorOffset = event === "tzes" ? TZES_AFTER_SUNSET_MINUTES : 0
     try {
       timestamp =
-        Math.round(solarTimestamp(date, coordinates, event) / minute) * minute +
-        offsetMinutes * minute
+        Math.round(solarTimestamp(date, coordinates, anchor) / minute) * minute +
+        (anchorOffset + offsetMinutes) * minute
     } catch {
       return null
     }
@@ -225,8 +239,10 @@ export function minyanTimeOnDate(
   date: string,
   coordinates?: Coordinates | null,
 ) {
-  // An offset can carry a service into this civil day from either neighbor.
-  for (const delta of usesSolarTime(schedule) ? [0, -1, 1] : [0]) {
+  const rule = getScheduleSolarRule(schedule)
+  // Tzes can cross midnight before the schedule adds its own offset.
+  const anchorDays = rule?.event === "tzes" ? [0, -1, 1, -2] : rule ? [0, -1, 1] : [0]
+  for (const delta of anchorDays) {
     const anchor = addMinyanDays(date, delta)
     if (!runsOnMinyanDate(schedule, anchor)) continue
     const occurrence = resolveMinyanTime(schedule, anchor, coordinates)
@@ -240,16 +256,18 @@ export function nextMinyanTime(
   now: number,
   coordinates?: Coordinates | null,
 ) {
+  const rule = getScheduleSolarRule(schedule)
   if (
     !hasMinyanRecurrence(schedule) ||
-    (schedule.timeType !== "fixed" && (!coordinates || !getScheduleSolarRule(schedule)))
+    (schedule.timeType !== "fixed" && (!coordinates || !rule))
   )
     return null
   const date = minyanCivilDate(now)
   const currentMinute = Math.floor(now / minute) * minute
   let next: MinyanOccurrence | null = null
   // Include both ends of a full recurrence cycle when an offset crosses midnight.
-  for (let delta = -1; delta <= 8; delta++) {
+  const firstAnchorDay = rule?.event === "tzes" ? -2 : -1
+  for (let delta = firstAnchorDay; delta <= 8; delta++) {
     const anchor = addMinyanDays(date, delta)
     if (!runsOnMinyanDate(schedule, anchor)) continue
     const occurrence = resolveMinyanTime(schedule, anchor, coordinates)
