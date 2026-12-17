@@ -470,15 +470,18 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   line-height: 1.7;
 }
 
-.hero__date {
-  align-self: center;
-  padding-left: 28px;
-  border-left: 1px solid var(--gold);
+.community-date {
+  padding-inline-start: 20px;
+  border-inline-start: 1px solid var(--gold);
   display: flex;
   flex-direction: column;
   gap: 6px;
   color: var(--slate);
   font-size: 14px;
+}
+
+.hero__date {
+  align-self: center;
 }
 
 .hero__date strong {
@@ -488,20 +491,38 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   font-weight: 500;
 }
 
-.hero__date small {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: 5px;
-  color: var(--muted);
-  font-size: 11px;
+.community-date__solar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 6px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-dark);
 }
 
-.live-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--success);
+.community-date__solar dt {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.community-date__solar dt span {
+  color: var(--slate);
+  font-weight: 400;
+}
+
+.community-date__solar dd {
+  margin: 2px 0 0;
+  color: var(--navy);
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.community-date small {
+  color: var(--slate);
+  font-size: 12px;
 }
 
 .hero__search {
@@ -7901,10 +7922,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
     gap: 20px;
   }
 
-  .hero__copy {
-    order: 1;
-  }
-
   .hero__copy > p:last-child {
     margin-top: 15px;
     font-size: 16px;
@@ -7912,14 +7929,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   }
 
   .hero__search {
-    order: 2;
     margin-top: 0;
   }
 
   .hero__date {
-    order: 3;
     margin-top: 6px;
-    padding-left: 16px;
+    padding-inline-start: 16px;
   }
 
   .field input {

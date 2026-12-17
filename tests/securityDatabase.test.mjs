@@ -39,13 +39,16 @@ test("security migration rejects malformed content and preserves authorization",
     ])
   }
   await db.query("update public.profiles set role='admin' where id=$1", [admin])
-  async function as(id, sql, args = []) {
+  async function as(id, sql, args = [], method = "") {
     await db.exec("begin")
     try {
       await db.exec(`set local role ${id ? "authenticated" : "anon"}`)
       await db.query("select set_config('request.jwt.claim.sub',$1,true)", [
         id || "",
       ])
+      if (method) {
+        await db.query("select set_config('request.method',$1,true)", [method])
+      }
       const result = (await db.query(sql, args)).rows
       await db.exec("commit")
       return result
@@ -74,15 +77,26 @@ test("security migration rejects malformed content and preserves authorization",
     primarySchedules: [schedule],
     locations: [],
   }
-  const save = async (id, value = payload, previous = null, submit = false) =>
+  const save = async (
+    id,
+    value = payload,
+    previous = null,
+    submit = false,
+    method = "",
+  ) =>
     (
-      await as(id, "select public.save_listing($1::jsonb,$2,$3,$4,$5) item", [
-        JSON.stringify(value),
-        previous?.id || null,
-        previous?.versionId || null,
-        previous?.updatedAt || null,
-        submit,
-      ])
+      await as(
+        id,
+        "select public.save_listing($1::jsonb,$2,$3,$4,$5) item",
+        [
+          JSON.stringify(value),
+          previous?.id || null,
+          previous?.versionId || null,
+          previous?.updatedAt || null,
+          submit,
+        ],
+        method,
+      )
     )[0].item
 
   await t.test(
@@ -121,6 +135,93 @@ test("security migration rejects malformed content and preserves authorization",
   await migrateAdminEditing(db)
   await migrate("202612160001_solar_minyan_times")
   await migrate("202612170001_tzes_minyan_times")
+  await migrate("202612170002_admin_save_conflicts")
+  await migrate("202612170003_contributor_save_conflicts")
+
+  await t.test(
+    "admin HTTP saves reject stale versions as conflicts without replacing newer edits",
+    async () => {
+      const adminSave = async (actor, name, previous) =>
+        (
+          await as(
+            actor,
+            "select public.admin_save_listing($1,$2,$3,$4) as listing",
+            [
+              JSON.stringify({ ...payload, name }),
+              previous?.id ?? null,
+              previous?.versionId ?? null,
+              previous?.updatedAt ?? null,
+            ],
+            "POST",
+          )
+        )[0].listing
+
+      const original = await adminSave(admin, "Admin conflict test")
+      const latest = await adminSave(admin, "Current listing", original)
+      await assert.rejects(adminSave(admin, "Stale edit", original), {
+        code: "PT409",
+        message: "This listing changed. Refresh before saving.",
+      })
+      await assert.rejects(
+        adminSave(admin, "Stale timestamp", {
+          ...latest,
+          updatedAt: "2000-01-01T00:00:00Z",
+        }),
+        { code: "PT409" },
+      )
+      await assert.rejects(adminSave(owner, "Unauthorized edit", original), {
+        code: "42501",
+      })
+      const listings = (
+        await as(null, "select public.directory_listings() items")
+      )[0].items
+      assert.equal(
+        listings.find((item) => item.id === latest.id)?.name,
+        latest.name,
+      )
+    },
+  )
+
+  await t.test(
+    "contributor HTTP saves reject stale versions before counting a write",
+    async () => {
+      const original = await save(owner, payload, null, false, "POST")
+      const latest = await save(
+        owner,
+        { ...payload, name: "Current draft" },
+        original,
+        false,
+        "POST",
+      )
+      const readLimit = async () =>
+        (
+          await db.query(
+            "select writes from app_private.listing_write_limits where user_id=$1",
+            [owner],
+          )
+        ).rows[0].writes
+      const before = await readLimit()
+
+      await assert.rejects(save(owner, payload, original, false, "POST"), {
+        code: "PT409",
+      })
+      await assert.rejects(save(other, payload, original, false, "POST"), {
+        code: "42501",
+      })
+      assert.equal(await readLimit(), before)
+      const drafts = (await as(owner, "select public.my_listings() items"))[0]
+        .items
+      assert.equal(
+        drafts.find((item) => item.id === latest.id)?.name,
+        latest.name,
+      )
+      // Keep this draft out of later cases that count the owner's submissions.
+      await as(owner, "select public.delete_draft($1,$2)", [
+        latest.id,
+        latest.versionId,
+      ])
+    },
+  )
 
   await t.test(
     "malformed nested values, oversized text, invalid arrays and excess items are rejected",
@@ -218,7 +319,10 @@ test("security migration rejects malformed content and preserves authorization",
       assert.equal(published.status, "Published")
       assert.deepEqual(published.primarySchedules, [sunset, tzes, schedule])
       assert.deepEqual(published.locations[0].schedules, [sunrise, tzes])
-      const [{ items }] = await as(null, "select public.directory_listings() items")
+      const [{ items }] = await as(
+        null,
+        "select public.directory_listings() items",
+      )
       const publicListing = items.find(({ id }) => id === published.id)
       assert.deepEqual(publicListing.primarySchedules, [sunset, tzes, schedule])
       assert.deepEqual(publicListing.locations[0].schedules, [sunrise, tzes])

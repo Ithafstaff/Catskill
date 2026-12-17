@@ -56,3 +56,6 @@ pnpm-debug.log*
 # macOS Finder metadata and AppleDouble resource-fork sidecars
 .DS_Store
 ._*
+
+# PNG images, including screenshots
+*.[pP][nN][gG]

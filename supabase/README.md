@@ -31,6 +31,9 @@ Apply in order to a fresh Supabase project, using its SQL Editor or the CLI:
 8. `migrations/202612050002_archive_test_shuls.sql`
 9. `migrations/202612160001_solar_minyan_times.sql`
 10. `migrations/202612170001_tzes_minyan_times.sql`
+11. `migrations/202612170002_admin_save_conflicts.sql`
+12. `migrations/202612170003_contributor_save_conflicts.sql`
+13. `migrations/202612180001_shul_gabai_access.sql`
 
 Apply the solar minyan migration before deploying the Netz and Shkiah schedule editor.
 It adds support for the solar rule in contributor and admin listing saves.
@@ -116,9 +119,8 @@ default sender is limited and must not be treated as production mail.
 ## Authentication email hook (Resend)
 
 `functions/send-auth-email` replaces Supabase Auth email delivery with the
-Resend HTTP API. It supports `signup`, `email`, `email_change`, and `recovery`.
-It does not implement invitation or magic-link actions; do not enable those
-flows without extending the hook and its tests. Keep the Email provider and
+Resend HTTP API. It supports `signup`, `email`, `email_change`, `recovery`, and
+`invite`. Keep the Email provider and
 **Confirm email** enabled. When the hook is enabled, Auth uses the hook instead
 of SMTP. The moderation notification worker remains a separate endpoint.
 
@@ -173,7 +175,8 @@ of SMTP. The moderation notification worker remains a separate endpoint.
    production origin. Avoid broad wildcard production redirect rules.
 
 The hook builds `/auth/confirm?token_hash=…&type=…` or
-`/auth/reset-password?token_hash=…&type=recovery`. It ignores untrusted redirect
+`/auth/reset-password?token_hash=…&type=recovery` (or `type=invite` for Gabai
+account setup). It ignores untrusted redirect
 origins/paths and forwards only allowlisted contributor intents. Secure Email
 Change sends the current address `token_hash_new` and the new address
 `token_hash`, following Supabase's backwards-compatible field mapping. Both
@@ -359,3 +362,48 @@ before and after approval. Unit/database tests use a local PostgreSQL runtime
 with a minimal Storage schema; they do not prove hosted Storage upload delivery.
 Unreferenced objects may remain after abandoned/failed saves. Any later cleanup
 job must retain objects referenced by all listing versions, including history.
+
+## Gabai account management
+
+Apply the Gabai migration, then deploy both functions before releasing the
+frontend. Set the Edge Function secret `PUBLIC_SITE_URL` to the origin of the
+admin app (HTTPS in production). The invitation function uses this value for
+browser CORS and the password setup redirect. Configure the matching
+`/auth/reset-password` redirect in Supabase Auth and keep email confirmation
+enabled. The existing Send Email Hook delivers invitations and password resets.
+
+```bash
+supabase functions deploy send-auth-email
+supabase functions deploy invite-shul-gabai
+```
+
+For the client:
+
+1. Sign in as an administrator and open **Admin → All listings**. Filter by
+   **Shul**, find the Shul by name or town, and open **View details** (or **Review**
+   for a pending submission).
+2. Under **Gabai login & access**, check the registered account name, login
+   email, and email verification status. Use **Edit name** to correct the
+   current Gabai’s account name.
+3. For a handover, select **Replace Gabai** (or **Assign Gabai** if the Shul
+   has no current login). Enter the incoming Gabai’s name and their own email
+   address. If they need an account, select **Send account invitation** and
+   ask them to open the email and choose a password.
+4. Once their account is ready, return to the Shul, enter the same details,
+   and select **Assign Gabai**. Ask them to sign in and open **My Listings**.
+   The previous Gabai loses contributor access to this Shul immediately.
+5. To reset the assigned Gabai’s password, select **Send password reset**.
+   The Gabai opens the link from their inbox and chooses a new password.
+6. If there is no replacement yet, select **Remove access** and confirm.
+   Use **Assign Gabai** later when the role is filled.
+
+The login name belongs to the account and is shared wherever it is used.
+Use the Shul editor to update the public Gabbai contact. Removing a Shul
+assignment preserves the previous owner’s account and access to their other
+listings. A user’s separate administrator role continues to apply.
+
+For rollout verification, use two test contributors with separate inboxes.
+Verify invitation delivery and password setup, assign the new contributor,
+verify their listing access and password-reset email, then verify the previous
+owner’s open session can no longer read private history or save that listing.
+SQL changes to Shul access are recorded in `app_private.shul_gabai_events`.

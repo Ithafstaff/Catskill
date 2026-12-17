@@ -47,3 +47,81 @@
 @media(max-width:900px){.form-layout{grid-template-columns:minmax(0,1fr)}.form-progress{min-width:0}.form-progress ol{max-width:100%}}
 
 .footer__contact a { overflow-wrap:anywhere }
+
+.gabai-panel .admin-action-bar,
+.gabai-panel .form-alert,
+.gabai-panel .save-note {
+  margin-top: 16px;
+}
+.gabai-account,
+.gabai-form-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 8px 20px;
+}
+.gabai-form {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--cream);
+}
+.gabai-form fieldset {
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.gabai-form legend {
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+.gabai-form label {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.gabai-form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-dark);
+  border-radius: 7px;
+  background: white;
+  color: var(--navy);
+}
+.gabai-form p {
+  margin-top: 10px;
+}
+.gabai-panel .button {
+  min-height: 44px;
+  white-space: normal;
+}
+.gabai-help {
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  font-size: 14px;
+}
+.gabai-help summary {
+  width: fit-content;
+  min-height: 44px;
+  padding: 10px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.gabai-help ol {
+  margin: 8px 0;
+  padding-left: 24px;
+  list-style: decimal;
+  line-height: 1.7;
+}
+.gabai-panel :is(input, button, summary):focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: 3px;
+}
+.gabai-panel :is(input, button, summary) {
+  scroll-margin-block: 90px 20px;
+}

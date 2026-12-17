@@ -13,10 +13,12 @@ export default function PasswordReset({
   navigate,
   allowed,
   callback,
+  invitation,
 }: {
   navigate: Navigate
   allowed: boolean
   callback: CallbackState
+  invitation?: boolean
 }) {
   const [password, setPassword] = useState("")
   const [confirmation, setConfirmation] = useState("")
@@ -40,18 +42,26 @@ export default function PasswordReset({
         <div className="portal-heading">
           <h1>
             {saved
-              ? "Password updated"
+              ? invitation
+                ? "Your account is ready"
+                : "Password updated"
               : callback.status === "verifying"
                 ? "Verifying your recovery link…"
                 : !allowed && !updated
-                  ? "Recovery link unavailable"
-                  : "Choose a new password"}
+                  ? invitation
+                    ? "Invitation link unavailable"
+                    : "Recovery link unavailable"
+                  : invitation
+                    ? "Choose a password"
+                    : "Choose a new password"}
           </h1>
         </div>
         {saved ? (
           <>
             <p role="status">
-              Your password has been changed. Sign in again to continue.
+              {invitation
+                ? "Let your Shul administrator know your account is ready so they can assign you access."
+                : "Your password has been changed. Sign in again to continue."}
             </p>
             <CommunityButton onClick={() => navigate("login")}>
               Go to login
@@ -86,8 +96,10 @@ export default function PasswordReset({
         ) : !allowed || callback.status === "error" ? (
           <>
             <p className="form-alert" role="alert">
-              {callback.error ||
-                "Open the password recovery link from your email to continue."}
+              {invitation
+                ? "Ask your Shul administrator to send a new invitation. If you already verified your email, you can request a password reset below."
+                : callback.error ||
+                  "Open the password recovery link from your email to continue."}
             </p>
             <CommunityButton onClick={() => navigate("forgot")}>
               Request a new link

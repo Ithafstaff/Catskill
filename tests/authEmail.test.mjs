@@ -148,7 +148,7 @@ test("signed malformed, unsupported, incomplete, and oversized payloads fail wit
     {},
     null,
     { user: {} },
-    payload("invite"),
+    payload("magiclink"),
     { ...payload(), user: { id: "id", email: "bad" } },
     { ...payload(), email_data: { ...payload().email_data, token_hash: 8 } },
   ]) {
@@ -594,4 +594,38 @@ test("callback module scrubs the address synchronously and retains captured cred
     if (previous === undefined) delete globalThis.window
     else globalThis.window = previous
   }
+})
+
+test("Gabai invitations send an expiring password setup link to the invited login", async () => {
+  const deliveries = await buildResendRequests(payload("invite"), config)
+  assert.equal(deliveries.length, 1)
+  const email = await deliveries[0].json()
+  assert.deepEqual(email.to, ["neighbor@example.test"])
+  assert.match(email.subject, /Set up your Gabai login/)
+  const link = buildCallbackUrl(
+    payload("invite").email_data,
+    config.publicSiteUrl,
+  )
+  assert.ok(email.text.includes(link))
+  assert.equal(new URL(link).pathname, "/auth/reset-password")
+  const callback = parseAuthCallback(link)
+  assert.equal(callback.invitation, true)
+  assert.equal(callback.intent, undefined)
+  assert.doesNotMatch(callback.cleanUrl, /token_hash/)
+  const verifyOtp = async ({ token_hash, type }) => {
+    assert.equal(token_hash, payload("invite").email_data.token_hash)
+    assert.equal(type, "invite")
+    return { data: { session: {} }, error: null }
+  }
+  assert.deepEqual(await verifyAuthCallback(callback, { verifyOtp }), {
+    status: "verified",
+  })
+  assert.equal(
+    (
+      await verifyAuthCallback(callback, {
+        verifyOtp: async () => ({ data: { session: null }, error: null }),
+      })
+    ).status,
+    "error",
+  )
 })

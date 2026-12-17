@@ -156,9 +156,23 @@
   background: var(--cream);
   min-height: 75vh;
 }
+.find-map-page__header {
+  display: grid;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+.find-map-page__header .community-date { justify-self: start; }
 .find-map-page .eyebrow { margin-bottom: 12px; }
 .find-map-page h1 { margin: 0; color: var(--navy); font: 600 clamp(32px, 4vw, 44px)/1.15 var(--font-serif); }
-.find-map-page__intro { margin: 12px 0 0; line-height: 1.5; }
+.find-map-page__intro { max-width: 60ch; margin: 12px 0 0; line-height: 1.5; }
+@media (min-width: 700px) {
+  .find-map-page__header {
+    grid-template-columns: minmax(0, 1fr) minmax(250px, auto);
+    align-items: start;
+    gap: 32px;
+  }
+  .find-map-page__header .community-date { justify-self: stretch; }
+}
 .find-map-page .directory-explorer__search {
   display: grid;
   gap: 16px;
@@ -513,10 +527,7 @@
     grid-template-columns: minmax(420px, 46%) minmax(0, 54%);
     align-items: start;
   }
-  .find-map-page > .container > .eyebrow,
-  .find-map-page > .container > h1,
-  .find-map-page > .container > .find-map-page__intro { grid-column: 1; margin-left: 32px; margin-right: 32px; }
-  .find-map-page > .container > .eyebrow { margin-top: 40px; }
+  .find-map-page__header { grid-column: 1 / -1; margin: 40px 32px 24px; }
   .find-map-page .directory-explorer,
   .find-map-page .directory-explorer__layout { display: contents; }
   .find-map-page .directory-explorer__search,
@@ -524,8 +535,7 @@
   .find-map-page .directory-explorer__list,
   .find-map-page .directory-map-note,
   .find-map-page .directory-explorer > [role='status'] { grid-column: 1; margin-left: 32px; margin-right: 32px; }
-  .find-map-page .directory-explorer__search { margin-top: 24px; }
-  .find-map-page .directory-explorer__map { grid-column: 2; grid-row: 1 / span 12; position: sticky; top: var(--header-height); align-self: start; }
+  .find-map-page .directory-explorer__map { grid-column: 2; grid-row: 2 / span 12; position: sticky; top: var(--header-height); align-self: start; }
   .find-map-page .directory-map-canvas { height: min(760px, calc(100vh - var(--header-height))); min-height: 540px; }
   .find-map-page .directory-explorer__list { max-height: 460px; border: 0; }
   .find-map-page .directory-map-selection { right: auto; max-width: 350px; border-radius: 0; border-top: 3px solid #d4aa4f; }

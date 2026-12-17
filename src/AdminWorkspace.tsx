@@ -10,6 +10,7 @@ import {
 import { backendError, rpc, type ReviewEvent } from "./lib/backend"
 import { formatMinyanSchedule } from "./MinyanSchedule"
 import ReviewCoverPhoto from "./ReviewCoverPhoto"
+import GabaiAccessPanel from "./GabaiAccessPanel"
 import "./admin.css"
 
 const date = (value?: string) =>
@@ -412,6 +413,13 @@ export default function AdminWorkspace({
                     </p>
                   )}
                 </section>
+                {item.type === "Shul" && item.versionId && (
+                  <GabaiAccessPanel
+                    key={item.id}
+                    listingId={item.id}
+                    onRefresh={onRefresh}
+                  />
+                )}
                 <section className="admin-panel">
                   <h2>
                     {item.publishedVersion &&

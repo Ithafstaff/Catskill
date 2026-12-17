@@ -1,3 +1,16 @@
+export function siteOrigin(value: string): string {
+  const url = new URL(value)
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+  if (
+    url.username ||
+    url.password ||
+    (url.protocol !== "https:" && !(local && url.protocol === "http:"))
+  ) {
+    throw new Error("Invalid site configuration")
+  }
+  return url.origin
+}
+
 /** Read at most limit bytes, even when Content-Length is absent or dishonest. */
 export async function readLimitedBody(
   request: Request,

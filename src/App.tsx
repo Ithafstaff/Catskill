@@ -129,7 +129,11 @@ function readAppRoute(): {
   if (/^\/auth\/reset-password\/?$/.test(path))
     return { page: "reset-password" }
   if (/^\/auth\/confirm\/?$/.test(path))
-    return { page: initialAuthCallback?.recovery ? "reset-password" : "verify" }
+    return {
+      page: initialAuthCallback?.recovery || initialAuthCallback?.invitation
+        ? "reset-password"
+        : "verify",
+    }
   if (path === "/verify") return { page: "verify" }
   if (path === "/forgot") return { page: "forgot" }
   if (path === "/login") return { page: "login" }
@@ -1377,12 +1381,17 @@ function FindPage({
   return (
     <main className="find-map-page">
       <div className="container">
-        <p className="eyebrow">PRAYER DISCOVERY</p>
-        <h1>Find a Minyan</h1>
-        <p className="find-map-page__intro">
-          Find shuls and prayer times in the Catskills. Confirm service times
-          with the shul before visiting.
-        </p>
+        <header className="find-map-page__header">
+          <div>
+            <p className="eyebrow">PRAYER DISCOVERY</p>
+            <h1>Find a Minyan</h1>
+            <p className="find-map-page__intro">
+              Find shuls and prayer times in the Catskills. Confirm service times
+              with the shul before visiting.
+            </p>
+          </div>
+          <CommunityDate showCalendar={false} />
+        </header>
         <DirectoryExplorer
           findMode
           places={places}
@@ -2198,7 +2207,7 @@ export default function App() {
     void callbackTask.current.then((result) => {
       if (!active || callbackAbandoned.current) return
       setCallbackState(result)
-      if (callback.recovery) {
+      if (callback.recovery || callback.invitation) {
         setRecoveryAllowed(result.status === "verified")
         setPage("reset-password")
         window.history.replaceState(
@@ -2412,6 +2421,7 @@ export default function App() {
           navigate={navigate}
           allowed={recoveryAllowed}
           callback={callbackState}
+          invitation={initialAuthCallback?.invitation}
         />
       )
     if (

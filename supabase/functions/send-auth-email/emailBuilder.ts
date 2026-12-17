@@ -1,6 +1,6 @@
-import { readLimitedBody } from "../_shared/http.ts"
+import { readLimitedBody, siteOrigin } from "../_shared/http.ts"
 
-export type EmailAction = "signup" | "email" | "email_change" | "recovery"
+export type EmailAction = "signup" | "email" | "email_change" | "recovery" | "invite"
 export type EmailHookPayload = {
   user: {
     id: string
@@ -26,21 +26,14 @@ export type EmailConfig = {
 }
 
 const encode = new TextEncoder()
-const actions = new Set(["signup", "email", "email_change", "recovery"])
+const actions = new Set([
+  "signup",
+  "email",
+  "email_change",
+  "recovery",
+  "invite",
+])
 const safeIntents = new Set(["mikvah", "shul", "mikvah-form", "shul-form"])
-
-export function siteOrigin(value: string): string {
-  const url = new URL(value)
-  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
-  if (
-    url.username ||
-    url.password ||
-    (url.protocol !== "https:" && !(local && url.protocol === "http:"))
-  ) {
-    throw new Error("Invalid site configuration")
-  }
-  return url.origin
-}
 
 export function buildCallbackUrl(
   data: EmailHookPayload["email_data"],
@@ -58,19 +51,14 @@ export function buildCallbackUrl(
   } catch {
     /* Untrusted/malformed redirects fall back to the trusted origin. */
   }
+  const setsPassword = ["invite", "recovery"].includes(data.email_action_type)
   const url = new URL(
-    data.email_action_type === "recovery"
-      ? "/auth/reset-password"
-      : "/auth/confirm",
+    setsPassword ? "/auth/reset-password" : "/auth/confirm",
     base,
   )
   url.searchParams.set("token_hash", data.token_hash)
   url.searchParams.set("type", data.email_action_type)
-  if (
-    data.email_action_type !== "recovery" &&
-    intent &&
-    safeIntents.has(intent)
-  )
+  if (!setsPassword && intent && safeIntents.has(intent))
     url.searchParams.set("intent", intent)
   return url.href
 }
@@ -91,19 +79,25 @@ export function renderEmail(
   name = "",
 ) {
   const recovery = action === "recovery"
-  const title = recovery
-    ? "Reset your password"
-    : action === "email_change"
-      ? "Confirm your email change"
-      : "Verify your email address"
-  const introduction = recovery
-    ? "Use the link below to choose a new password for your Catskills Eruv account."
-    : action === "email_change"
-      ? "Confirm this step of your email change. If confirmation is required at both addresses, open both emails to complete the change."
-      : "Confirm your email to start managing your community listings."
+  const invite = action === "invite"
+  const title = invite
+    ? "Set up your Gabai login"
+    : recovery
+      ? "Reset your password"
+      : action === "email_change"
+        ? "Confirm your email change"
+        : "Verify your email address"
+  const introduction = invite
+    ? "A Catskills Eruv administrator invited you to set up an account. Choose a password, then let the administrator know your account is ready for Shul access."
+    : recovery
+      ? "Use the link below to choose a new password for your Catskills Eruv account."
+      : action === "email_change"
+        ? "Confirm this step of your email change. If confirmation is required at both addresses, open both emails to complete the change."
+        : "Confirm your email to start managing your community listings."
   const greeting = name ? `Hello ${name},` : "Hello,"
-  const notice =
-    "This link expires according to the site's security settings and can only be used once. If it has expired, request a new email from the site."
+  const notice = invite
+    ? "This link expires and can only be used once. If it has expired, ask your administrator to send a new invitation."
+    : "This link expires according to the site's security settings and can only be used once. If it has expired, request a new email from the site."
   const security =
     "If you did not request this email, you can safely ignore it. Never share this link or your password."
   const html = `<!doctype html>

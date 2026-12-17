@@ -1,10 +1,16 @@
-export type CallbackType = "signup" | "email" | "email_change" | "recovery"
+export type CallbackType = "signup" | "email" | "email_change" | "recovery" | "invite"
 export type CallbackState = {
   status: "idle" | "verifying" | "verified" | "error"
   error?: string
 }
 export type AuthCallback = ReturnType<typeof parseAuthCallback>
-const callbackTypes = new Set(["signup", "email", "email_change", "recovery"])
+const callbackTypes = new Set([
+  "signup",
+  "email",
+  "email_change",
+  "recovery",
+  "invite",
+])
 
 export function normalizeIntent(
   value: string | null | undefined,
@@ -38,6 +44,7 @@ export function parseAuthCallback(href: string) {
     type,
     invalidType: !!rawType && !type,
     recovery: type === "recovery" || /\/reset-password\/?$/.test(url.pathname),
+    invitation: type === "invite",
     error: get("error_description") || get("error") || get("error_code"),
     intent: normalizeIntent(get("intent")),
   }
@@ -93,7 +100,11 @@ export async function verifyAuthCallback(
   try {
     let result: SessionResult
     if (callback.tokenHash && callback.type) {
-      if (callback.recovery && callback.type !== "recovery")
+      if (
+        callback.recovery &&
+        !callback.invitation &&
+        callback.type !== "recovery"
+      )
         return { status: "error", error: callbackError }
       result = await auth.verifyOtp({
         token_hash: callback.tokenHash,
@@ -111,7 +122,11 @@ export async function verifyAuthCallback(
         refresh_token: callback.refreshToken,
       })
     } else return { status: "error", error: callbackError }
-    if (result.error || (!result.data.session && (callback.recovery || callback.type !== "email_change")))
+    if (
+      result.error ||
+      (!result.data.session &&
+        (callback.recovery || callback.type !== "email_change"))
+    )
       return { status: "error", error: callbackError }
     return { status: "verified" }
   } catch {

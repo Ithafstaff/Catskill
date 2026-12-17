@@ -8,3 +8,7 @@ verify_jwt = false
 [functions.send-auth-email]
 # Supabase Auth authenticates the raw body using Standard Webhooks signatures.
 verify_jwt = false
+
+[functions.invite-shul-gabai]
+# Authorize the caller's JWT through PostgREST before using the Auth Admin API.
+verify_jwt = false
