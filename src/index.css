@@ -1064,11 +1064,16 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 .shul-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 26px;
 }
 
+/* Cards in the same row share the height of each content section. */
 .shul-card {
+  display: grid;
+  grid-row: span 7;
+  grid-template-rows: subgrid;
+  row-gap: 0;
   border: 1px solid var(--line);
   background: var(--white);
 }
@@ -1132,30 +1137,40 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 
 .shul-card__body {
-  padding: 25px;
+  display: grid;
+  grid-row: 2 / span 6;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+  align-items: start;
+  min-width: 0;
+  padding: 25px clamp(16px, 2vw, 25px);
+  overflow-wrap: anywhere;
 }
 
-.shul-card__body > p {
-  margin: 8px 0 17px;
+.shul-card__body > .heading {
+  grid-row: 1;
+}
+
+.shul-card__body .listing-name-with-verification {
+  display: flex;
+  justify-content: space-between;
+}
+
+.shul-card__body > .admin-edit-actions {
+  grid-row: 2;
+  margin-top: 12px;
+}
+
+.shul-card__address {
+  grid-row: 3;
+  margin: 16px 0 24px;
   color: var(--slate);
   font-size: 14px;
 }
 
-.shul-card__meta {
-  display: flex;
-  gap: 20px;
-  color: var(--slate);
-  font-size: 12px;
-}
-
-.shul-card__meta span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
 .shul-card__next {
-  margin: 25px 0 20px;
+  grid-row: 4;
+  align-self: stretch;
   padding: 17px 0;
   border-block: 1px solid var(--line);
   display: flex;
@@ -1176,32 +1191,25 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 
 .shul-card__actions {
+  grid-row: 5;
   display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
   align-items: center;
   justify-content: space-between;
+  padding-top: 20px;
 }
 
-.sourced-shul-card {
-  display: flex;
-  flex-direction: column;
-}
-
-.sourced-shul-card .shul-card__body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-.sourced-shul-card .shul-card__next {
-  margin-top: auto;
-}
-
-.sourced-shul-card .shul-card__body > .sourced-shul-card__credit,
 .sourced-shul-card__credit {
   margin: 0 0 16px;
   color: var(--slate);
   font-size: 11px;
   line-height: 1.5;
+}
+
+.shul-card__body > .sourced-shul-card__credit {
+  grid-row: 6;
+  margin: 16px 0 0;
 }
 
 .sourced-shul-card__credit a {

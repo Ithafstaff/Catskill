@@ -897,29 +897,14 @@ function SourcedShulCard({
   navigate: (page: Page, anchor?: string) => void
 }) {
   return (
-    <article className="shul-card sourced-shul-card">
+    <article className="shul-card">
       <div className="shul-card__image">
         <img src={shul.photo} alt={`Exterior of ${shul.name}`} loading="lazy" />
       </div>
       <div className="shul-card__body">
-        <p className="sourced-shul-card__credit">
-          Photo:{" "}
-          <a href={shul.photoSource} target="_blank" rel="noopener noreferrer">
-            {shul.photoAuthor}
-          </a>
-          , {shul.photoYear} ·{" "}
-          <a
-            href="https://creativecommons.org/licenses/by-sa/3.0/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            CC BY-SA 3.0
-          </a>{" "}
-          · cropped
-        </p>
         <Heading level={3}>{shul.name}</Heading>
         <ListingEditActions id={`real:${shul.id}`} type="Shul" compact />
-        <p>{shul.address}</p>
+        <p className="shul-card__address">{shul.address}</p>
         <div className="shul-card__next">
           <small>VISITING INFORMATION</small>
           <strong>Confirm prayer times before visiting</strong>
@@ -935,6 +920,21 @@ function SourcedShulCard({
             Directions
           </TextLink>
         </div>
+        <p className="sourced-shul-card__credit">
+          Photo:{" "}
+          <a href={shul.photoSource} target="_blank" rel="noopener noreferrer">
+            {shul.photoAuthor}
+          </a>
+          , {shul.photoYear} ·{" "}
+          <a
+            href="https://creativecommons.org/licenses/by-sa/3.0/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            CC BY-SA 3.0
+          </a>{" "}
+          · cropped
+        </p>
       </div>
     </article>
   )
@@ -1216,7 +1216,7 @@ function HomePage({
                   </Heading>
                   <ListingEditActions id={shul.id} type="Shul" compact />
 
-                  <p>
+                  <p className="shul-card__address">
                     {shul.address}, {shul.city}, {shul.state} {shul.zip}
                   </p>
                   <div className="shul-card__next">
