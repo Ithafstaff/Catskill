@@ -377,9 +377,11 @@
 .find-map-page .directory-explorer__list { background: transparent; }
 .find-map-page .directory-map-legend > span:has(.directory-map-legend__mikvah) { display: none; }
 .directory-service-heading {
-  margin: 18px 0 8px;
-  padding-top: 9px;
-  border-top: 1px solid var(--line-dark);
+  margin: 16px 0 8px;
+  padding: 7px 10px;
+  border-inline-start: 3px solid var(--gold);
+  border-radius: var(--radius-sm);
+  background: var(--gold-pale);
   color: var(--navy);
   font-size: 14px;
   font-weight: 700;
@@ -387,8 +389,6 @@
 }
 .directory-service-heading:first-child {
   margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
 }
 .find-map-page .directory-explorer__list .directory-service-card {
   position: relative;

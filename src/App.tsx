@@ -1041,11 +1041,6 @@ function HomePage({
                 value={prayer}
                 options={["Shacharis", "Mincha", "Maariv"]}
               />
-              <SelectField
-                label="Distance"
-                value="Within 2 miles"
-                options={["Within 2 miles"]}
-              />
             </div>
           </div>
         </div>

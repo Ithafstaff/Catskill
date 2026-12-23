@@ -578,6 +578,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   margin-top: 13px;
 }
 
+.hero__filters .select-field:last-child {
+  border-right: 0;
+}
+
 .select-field {
   min-width: 154px;
   display: flex;
@@ -6679,10 +6683,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
     padding: 10px 8px;
     border-right: 0;
     border-top: 1px solid var(--line);
-  }
-
-  .hero__filters .select-field:last-child {
-    grid-column: 1 / -1;
   }
 
   .prayer-nav .container {
