@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { parseCoordinates } from "./lib/coordinates"
+import { resolveAddressCoordinates } from "./lib/coordinates"
 import { geocodePublicAddress } from "./lib/geoapify"
 import { usesSolarTime, type Coordinates } from "./minyanTimes"
 import type { MinyanSchedule } from "./MinyanSchedule"
@@ -13,7 +13,7 @@ export function useMinyanLocation(
     address: string
     coordinates: Coordinates | null
   }>()
-  const direct = parseCoordinates(mapLocation) ?? parseCoordinates(address)
+  const direct = resolveAddressCoordinates(address, mapLocation)
   const shouldLookUp = enabled && !direct && Boolean(address.trim())
 
   useEffect(() => {

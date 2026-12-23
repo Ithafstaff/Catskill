@@ -1,6 +1,6 @@
 import type { Listing } from "../Community"
 import { catskillsShuls, withSourcedShulListings } from "../ShulListings.ts"
-import { parseCoordinates } from "./coordinates.ts"
+import { resolveAddressCoordinates } from "./coordinates.ts"
 import { isVerifiedListing } from "./listingVerification.ts"
 
 export type MapPlace = {
@@ -38,7 +38,7 @@ export function listingPlaces(listings: Listing[]): MapPlace[] {
         address,
         town: item.city?.trim() || undefined,
         kind: item.type,
-        coordinates: parseCoordinates(item.mapLocation),
+        coordinates: resolveAddressCoordinates(address, item.mapLocation),
         route: item.type === "Shul" ? "shul" : "mikvah-detail",
         listingId: item.id,
         schedules: item.primarySchedules || [],
@@ -58,7 +58,7 @@ export function listingPlaces(listings: Listing[]): MapPlace[] {
             id: `${item.id}:${location.id}`,
             name: `${item.name} — ${location.name}`,
             address: location.address,
-            coordinates: parseCoordinates(location.address),
+            coordinates: resolveAddressCoordinates(location.address),
             schedules: location.schedules || [],
           }),
         ),

@@ -175,3 +175,90 @@ test("missing or malformed schedules never become invented times", () => {
     [],
   )
 })
+
+test("calculates Woodridge Shkiah offsets without a geocoder result", () => {
+  const calendar = getShabbosCalendar(new Date("2026-12-24T04:43:00Z"))
+  const [row] = getPublishedShabbosRows([
+    listing({
+      address: "14 maurice rose st",
+      city: "Woodridge",
+      zip: "12789",
+      mapLocation: "14 Maurice Rose Street, Woodridge, NY 12789",
+      primarySchedules: [
+        service({
+          id: "friday",
+          prayerType: "Kabbalas Shabbos",
+          shabbosPeriod: "Friday evening",
+          timeType: "variable",
+          timeDescription: "10 minutes before Shkiah",
+        }),
+        service({
+          id: "mincha",
+          prayerType: "Mincha",
+          timeType: "variable",
+          timeDescription: "20 minutes before Shkiah",
+        }),
+        service({
+          id: "maariv",
+          prayerType: "Maariv",
+          shabbosPeriod: "Motzaei Shabbos",
+          timeType: "variable",
+          timeDescription: "60 minutes after Shkiah",
+        }),
+      ],
+    }),
+  ], calendar)
+  assert.deepEqual(
+    row.services.map(({ occurrence }) => [occurrence?.date, occurrence?.minutes]),
+    [
+      ["2026-12-25", 16 * 60 + 23],
+      ["2026-12-26", 16 * 60 + 14],
+      ["2026-12-26", 17 * 60 + 34],
+    ],
+  )
+})
+
+test("calculates Shkiah offsets at the other affected published addresses offline", () => {
+  const calendar = getShabbosCalendar(new Date("2026-12-24T04:43:00Z"))
+  const solarService = service({
+    prayerType: "Mincha",
+    timeType: "solar",
+    solarRule: { event: "sunset", offsetMinutes: -10 },
+  })
+  const rows = getPublishedShabbosRows([
+    listing({
+      name: "Kiryas Breslev Liberty",
+      address: "181 huschke Rd",
+      city: "Hurleyville",
+      zip: "12747-5218",
+      primarySchedules: [solarService],
+      locations: [
+        ["Jerusalem shul", "11 Jerusalem Court, Liberty, NY 12754, United States of America"],
+        ["Lukitei Mohoron", "39 Chestnut Street, Village of Liberty, Liberty, NY 12754, United States of America"],
+        ["Peulos Hatzaik", "85 Radcliff Road, Ferndale, NY 12734, United States of America"],
+      ].map(([name, address]) => ({ id: name, name, address, schedules: [solarService] })),
+    }),
+    listing({
+      id: "woodridge-hasidic",
+      name: "Woodridge Hasidic Shul",
+      address: "25 Highland Avenue",
+      city: "Village of Woodridge",
+      zip: "12789",
+      primarySchedules: [solarService],
+    }),
+    listing({
+      id: "zichron-moshe",
+      name: "Yeshiva Gedolah Zichron Moshe",
+      address: "84 Laurel Park Road",
+      city: "Fallsburg",
+      zip: "12733",
+      primarySchedules: [solarService],
+    }),
+  ], calendar)
+  assert.equal(rows.length, 6)
+  for (const row of rows) {
+    assert.equal(row.services[0].occurrence?.date, calendar.saturdayISO, row.name)
+    assert.ok(row.services[0].occurrence.minutes >= 16 * 60 + 23, row.name)
+    assert.ok(row.services[0].occurrence.minutes <= 16 * 60 + 26, row.name)
+  }
+})

@@ -10,7 +10,7 @@ import {
   COMMUNITY_TIMEZONE,
   getCommunityDate,
 } from "./communityDate.ts"
-import { parseCoordinates } from "./lib/coordinates.ts"
+import { resolveAddressCoordinates } from "./lib/coordinates.ts"
 import { compareMinyanTimes, formatScheduleSolarTime, resolveMinyanTime, usesSolarTime, type Coordinates, type MinyanOccurrence } from "./minyanTimes.ts"
 import type { Listing } from "./Community"
 import { isVerifiedListing } from "./lib/listingVerification.ts"
@@ -138,7 +138,7 @@ export function getPublishedShabbosRows(
         {
           id: "primary",
           name: listing.name,
-          coordinates: parseCoordinates(listing.mapLocation ?? ""),
+          mapLocation: listing.mapLocation,
           address: [listing.address, listing.city, listing.state, listing.zip]
             .filter(Boolean)
             .join(", "),
@@ -146,7 +146,7 @@ export function getPublishedShabbosRows(
         },
         ...(listing.locations || []).map((place) => ({
           ...place,
-          coordinates: parseCoordinates(place.address),
+          mapLocation: undefined,
           name: `${listing.name} · ${place.name}`,
           schedules: place.schedules || [],
         })),
@@ -186,7 +186,11 @@ export function getPublishedShabbosRows(
             }
             const date = schedule.shabbosPeriod === "Friday evening" ? dates?.fridayISO : dates?.saturdayISO
             const occurrence = date
-              ? resolveMinyanTime(schedule, date, place.coordinates ?? addressPoints?.get(place.address))
+              ? resolveMinyanTime(
+                  schedule,
+                  date,
+                  resolveAddressCoordinates(place.address, place.mapLocation) ?? addressPoints?.get(place.address),
+                )
               : null
             return [
               {
