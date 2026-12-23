@@ -5111,12 +5111,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .mikvah-listing-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-auto-rows: auto;
   gap: 25px;
 }
 
 .mikvah-listing-card {
-  min-height: 420px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   padding: 28px;
@@ -5126,27 +5125,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   transition: border-color .2s ease;
 }
 
-.mikvah-listing-card__information {
-  flex: 1;
-  min-width: 0;
-}
-
-.mikvah-listing-card__information h3 {
+.mikvah-listing-card h3 {
   overflow-wrap: anywhere;
 }
 
-.mikvah-listing-card__season {
-  border-bottom: 1px solid var(--mikvah-border);
-}
-
-.mikvah-listing-card__appointment {
-  width: 100%;
-  flex: 0 0 auto;
-}
-
-.mikvah-listing-card__appointment > div {
-  min-height: 46px;
-  align-items: center;
+.mikvah-listing-card h3 .listing-name-with-verification {
+  display: flex;
+  justify-content: space-between;
 }
 
 .mikvah-listing-card:hover {
@@ -5159,7 +5144,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   align-items: center;
   justify-content: space-between;
   gap: 15px;
-  margin-bottom: 25px;
+  margin-bottom: 16px;
 }
 
 .mikvah-card-icon,
@@ -5200,8 +5185,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 
 .mikvah-listing-card__address {
-  min-height: 38px;
-  margin: 0 0 20px;
+  margin: 0;
   color: var(--slate);
   font-size: 12px;
   line-height: 1.55;
@@ -5212,16 +5196,16 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   border-top: 1px solid var(--mikvah-border);
 }
 
-.mikvah-listing-card .mikvah-listing-card__season {
-  margin-top: 12px;
+.mikvah-listing-card__appointment {
+  border-bottom: 1px solid var(--mikvah-border);
 }
 
 .mikvah-listing-card dl div {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 15px;
   padding: 11px 0;
-  border-bottom: 1px solid var(--mikvah-border);
   font-size: 11px;
 }
 
@@ -5240,21 +5224,31 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   display: flex;
   align-items: center;
   gap: 8px;
+  padding-top: 16px;
   margin-top: auto;
 }
 
 @supports (grid-template-rows: subgrid) {
+  /* Share section heights across neighboring cards, including wrapped text. */
   .mikvah-listing-card {
-    grid-row: span 3;
+    grid-row: span 8;
     display: grid;
     grid-template-rows: subgrid;
+    row-gap: 0;
+    align-items: start;
   }
 
-  .mikvah-listing-card__information,
-  .mikvah-listing-card__appointment,
-  .mikvah-listing-card__actions {
-    min-width: 0;
-    margin: 0;
+  .mikvah-listing-card__top { grid-row: 1; }
+  .mikvah-listing-card h3 { grid-row: 2; }
+  .mikvah-listing-card__city { grid-row: 3; }
+  .mikvah-listing-card__address { grid-row: 4; }
+  .mikvah-listing-card__phone { grid-row: 5; }
+  .mikvah-listing-card__season { grid-row: 6; }
+  .mikvah-listing-card__appointment { grid-row: 7; }
+  .mikvah-listing-card__actions { grid-row: 8; }
+
+  .mikvah-listing-card dl {
+    align-self: stretch;
   }
 }
 
@@ -5660,7 +5654,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
   .mikvah-listing-card {
     display: flex;
-    min-height: 0;
     grid-row: auto;
     padding: var(--mikvah-panel-padding);
   }
@@ -5685,11 +5678,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
     margin: 8px 0 4px;
   }
 
-  .mikvah-listing-card__address {
-    min-height: 0;
-    margin-bottom: 0;
-  }
-
   .mikvah-listing-card .mikvah-listing-card__phone {
     margin: 0 0 6px;
   }
@@ -5704,17 +5692,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
     overflow-wrap: anywhere;
   }
 
-  .mikvah-listing-card .mikvah-listing-card__season {
-    margin-top: 0;
-    border-bottom: 0;
-  }
-
-  .mikvah-listing-card .mikvah-listing-card__appointment {
-    border-top: 0;
-  }
-
   .mikvah-listing-card__actions {
-    margin-top: 10px;
+    padding-top: 10px;
   }
 
   .mikvah-listing-card__actions .button {
@@ -5936,7 +5915,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 
 .mikvah-listing-card__phone {
-  margin: 16px 0 20px;
+  margin: 8px 0 12px;
   color: var(--slate);
   font-size: 13px;
 }

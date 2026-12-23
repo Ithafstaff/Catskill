@@ -353,50 +353,48 @@ function MikvahListingPreview({
                 listing.data.contactPhone || listing.data.appointmentPhone
               return (
                 <article className="mikvah-listing-card" key={listing.id}>
-                  <div className="mikvah-listing-card__information">
-                    <div className="mikvah-listing-card__top">
-                      <span className="mikvah-town-badge">{listing.city}</span>
-                      {listing.data.sourceLabel && (
-                        <span className="mikvah-source-badge">
-                          {listing.data.sourceLabel}
-                        </span>
-                      )}
-                    </div>
-                    <MikvahHeading level={3}>
-                      <ListingName
-                        name={listing.name}
-                        verified={isVerifiedListing(listing)}
-                      />
-                    </MikvahHeading>
-                    <p className="mikvah-listing-card__city">
-                      <MikvahIcon name="pin" size={16} />
-                      {listing.city}, {listing.state}
-                    </p>
-                    {listing.address && (
-                      <p className="mikvah-listing-card__address">
-                        {listing.address}
-                      </p>
+                  <div className="mikvah-listing-card__top">
+                    <span className="mikvah-town-badge">{listing.city}</span>
+                    {listing.data.sourceLabel && (
+                      <span className="mikvah-source-badge">
+                        {listing.data.sourceLabel}
+                      </span>
                     )}
-                    <p className="mikvah-listing-card__phone">
-                      {phone ? (
-                        <a href={`tel:${phone.replace(/[^+\d]/g, "")}`}>
-                          {phone}
-                        </a>
-                      ) : (
-                        "Phone not listed · Check source details"
-                      )}
-                    </p>
-                    <dl className="mikvah-listing-card__season">
-                      <div>
-                        <dt>Operating season</dt>
-                        <dd>
-                          <span className="mikvah-season-badge">
-                            {listing.data.season || "Confirm seasonal opening"}
-                          </span>
-                        </dd>
-                      </div>
-                    </dl>
                   </div>
+                  <MikvahHeading level={3}>
+                    <ListingName
+                      name={listing.name}
+                      verified={isVerifiedListing(listing)}
+                    />
+                  </MikvahHeading>
+                  <p className="mikvah-listing-card__city">
+                    <MikvahIcon name="pin" size={16} />
+                    {listing.city}, {listing.state}
+                  </p>
+                  {listing.address && (
+                    <p className="mikvah-listing-card__address">
+                      {listing.address}
+                    </p>
+                  )}
+                  <p className="mikvah-listing-card__phone">
+                    {phone ? (
+                      <a href={`tel:${phone.replace(/[^+\d]/g, "")}`}>
+                        {phone}
+                      </a>
+                    ) : (
+                      "Phone not listed · Check source details"
+                    )}
+                  </p>
+                  <dl className="mikvah-listing-card__season">
+                    <div>
+                      <dt>Operating season</dt>
+                      <dd>
+                        <span className="mikvah-season-badge">
+                          {listing.data.season || "Confirm seasonal opening"}
+                        </span>
+                      </dd>
+                    </div>
+                  </dl>
                   <dl className="mikvah-listing-card__appointment">
                     <div>
                       <dt>Appointment</dt>
